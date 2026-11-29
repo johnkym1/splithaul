@@ -13,6 +13,14 @@ This is an unsigned test pre-release. Setup bundles the app, both game plugins,
 ATS and ETS2 trailer mods 1.2.1. The green **Code** button
 downloads source code; use the installer link to install the app.
 
+## Watch the tutorial
+
+See what SplitHaul does and how to get started in ATS and ETS2.
+
+[![Watch the SplitHaul tutorial on YouTube](https://i.ytimg.com/vi/jhU2Sac1kc8/hqdefault.jpg)](https://www.youtube.com/watch?v=jhU2Sac1kc8)
+
+**[Watch the full tutorial on YouTube](https://www.youtube.com/watch?v=jhU2Sac1kc8)**
+
 ## Upgrading from Dispatch Companion
 
 Dispatch Companion is now **SplitHaul by grumpyman**. Download the new installer
