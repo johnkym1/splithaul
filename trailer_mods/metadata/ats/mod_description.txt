@@ -19,3 +19,24 @@ GT Road Train (3 axles each): choose three 45 ft curtainsiders, three 48 ft fuel
 Australian combinations: Customize > Chain type. Named A-double, B-triple, AB-triple, A-triple and quad choices where compatible chassis exist. Up to four cargo trailers; converter dollies excluded. Requires SplitHaul and game plugins with four-trailer support. Uses SCS trailer models; not exact Australian manufacturer replicas. New combinations require in-game purchase and driving tests.
 
 1.2.1: Native-size, shaded chain diagrams with visible dollies and B-link platforms. ETS2 tanker lead accessory compatibility and food-tanker end-cap defaults corrected after a configurator crash.
+
+
+SplitHaul driving extras 1.3.0
+
+Includes standard dual trailer wheels and Australian Trilex compatibility choices.
+TRILEX CHOICES REQUIRE Overfloater's separate Trilex rims mod for this game.
+Trilex wheel models are not redistributed here. Standard dual wheels are self-contained.
+Select wheels through trailer customization; existing chassis/defaults stay unchanged.
+Josh's Lowbed HCT chassis overrides are not included. Keep the original patch only
+if you specifically need those Josh-trailer defaults; place it above this package.
+
+Includes GT Eaton R5 1.0 for ATS, with original gearbox part IDs and ratios.
+Select GT Eaton RTLO 18Speed R5 in the truck's transmission customization.
+18 forward gears, 4 reverse gears, 5 retarder stages; compatible truck mods still required.
+
+Truck speed limiter: 80 mph (128.74752 km/h).
+Enable Gameplay > Truck speed limiter. Road speed-limit signs are not changed.
+Disable the old separate Eaton R5 and speed-limiter mods after enabling this update.
+Other mods replacing def/game_data.sii can override the limiter: check load order.
+The game_data baseline is the installed game definition; no old weather/mirror
+or map-specific game_data changes were imported from the previous limiter mods.

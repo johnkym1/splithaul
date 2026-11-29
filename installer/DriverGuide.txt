@@ -2,7 +2,7 @@ SPLITHAUL by grumpyman
 
 This is a test installer for the Windows 64-bit development build.
 Single-player ATS or ETS2, an attached owned combination, and a compatible game
-build are required. ATS allows 1-3 trailers; ETS2 allows 1-2. Recognised SCS
+build are required. ATS and ETS2 allow up to four cargo trailers. Recognised SCS
 converter dollies are excluded. Unknown components count as trailers. Single means one delivery; Dual means two; Multi-drop supports 3-8 deliveries.
 
 INSTALLATION
@@ -18,6 +18,14 @@ The same mod filenames and Mod Manager names are retained on every update.
 After installing, enable GT Multi-Trailer Combinations in each chosen profile's
 Mod Manager. Existing active entries can stay enabled. See TrailerMods.txt or
 the Start menu's Trailer mod guide for combinations, versions and DLC needs.
+Mod version 1.3.0 also includes standard dual wheels, GT Eaton R5 transmissions,
+and truck speed limits of 100 km/h in ETS2 and 80 mph in ATS. Enable the game's
+Truck speed limiter setting and disable old separate speed-limiter mods.
+Australian Trilex wheel choices still REQUIRE Overfloater's separate Trilex
+rims mod to be installed and enabled. Only compatibility definitions are bundled.
+ETS2 mod 1.3.1 adds R5 gearbox choices for MAN Lion's Coach, Scania Touring and
+Volvo 9700 from the Coaches DLC. Select GT Eaton RTLO 18Speed R5 under Transmission
+in bus customization. This does not automatically replace your existing gearbox.
 
 SETTINGS AND HISTORY
 Each Windows user keeps their own data in:
@@ -33,6 +41,10 @@ game automatically. If it switches from the other game, it starts in single
 mode; choose Dual or Multi-drop in Options for more deliveries. Attach your
 owned combination and enter Drive. Dispatch while stopped.
 Keep the companion open during a delivery plan.
+
+Dispatch errors show ATTENTION REQUIRED with red text and a red panel outline.
+The panel pulses briefly, then remains red until the error clears. A repeated
+failed action draws attention again. Read Dispatch status for what to change.
 Shift+F9 opens or focuses the companion. Do not use sdk reload for normal use.
 Cancel becomes available as soon as a dispatch is pending or a job is active.
 If the game is not ready, clicking Cancel explains what is needed. Cancellation
@@ -59,7 +71,13 @@ HOW TO USE IT IN GAME - SHIFT + F9
 No SDK reload is needed between deliveries. Use History to view or export jobs.
 
 MULTI-DROP
-Choose pickup, cargo and final city/company first. Choose from the available delivery counts (3-8 maximum); the
+Complete pickup city, pickup company and cargo to unlock the final destination.
+Choose both final delivery city and company to unlock the remaining deliveries,
+delivery count, Automatic/Manual selection and Generate stops. Changing an earlier
+choice locks dependent sections again until they are complete. Follow the numbered
+step prompt beneath the trailer information. Preferred km and Round trip become
+available after pickup, because they affect the final destination choices.
+Choose from the available delivery counts (3-8 maximum); the
 final city counts as one, and the pickup does not count. With Automatic selected,
 press Generate stops. With Manual, select each numbered delivery city and company.
 You can edit automatic suggestions individually. Review the full itinerary in
@@ -73,6 +91,9 @@ a game restart does not automatically resume an unfinished multi-stop sequence.
 Preferred km is saved separately for ATS and ETS2. Use 0 for a direct route, or
 enter a distance up to 10000 km. Round trip locks the final city to the pickup
 city; choose a different final company and a nonzero preferred distance.
+If exactly one compatible return company exists, it is selected automatically.
+If none exists, Round trip stays off and your existing destination/stops are kept.
+Choose different pickup/cargo for a round trip, or continue with a one-way route.
 The planner aims for the preferred distance, allowing 20% extra. City-distance
 estimates do not follow roads or ferries, so the game GPS distance will differ.
 Counts are limited to compatible stops and whole cargo units. Manual routes

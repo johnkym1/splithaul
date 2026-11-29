@@ -214,7 +214,12 @@ static void paintPageBoxes(HDC dc,int width,int height) {
             const int y=DispatchLayout::fieldTop(row)-10;
             MoveToEx(dc,scale(44),scale(y),nullptr);LineTo(dc,scale(width-44),scale(y));
         }
-        const int column=(width-64)/2;box(24,page.statusTop,column,page.statusHeight);box(40+column,page.statusTop,column,page.statusHeight);
+        const int column=(width-64)/2;
+        if(liveMode&&livePanel&&livePanel->statusNeedsAttention()){
+            const auto alertPen=CreatePen(PS_SOLID,scale(livePanel->statusPulseBright()?3:2),theme.attentionForeground());
+            SelectObject(dc,alertPen);box(24,page.statusTop,column,page.statusHeight);SelectObject(dc,pen);DeleteObject(alertPen);
+        }else box(24,page.statusTop,column,page.statusHeight);
+        box(40+column,page.statusTop,column,page.statusHeight);
     }
     SelectObject(dc,oldBrush);SelectObject(dc,oldPen);DeleteObject(pen);
 }
@@ -259,7 +264,7 @@ static LRESULT CALLBACK procedure(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             optionsButton=control(L"BUTTON",L"Options",WS_TABSTOP,301);
             historyButton=control(L"BUTTON",L"History",WS_TABSTOP,303);
             const wchar_t* sections[]={L"Route",L"Trailer and loading",L"Actions",L"Dispatch status",L"Job details"};
-            for(size_t i=0;i<dispatchHeadings.size();++i)dispatchHeadings[i]=control(L"STATIC",sections[i],SS_LEFT,0);
+            for(size_t i=0;i<dispatchHeadings.size();++i)dispatchHeadings[i]=control(L"STATIC",sections[i],SS_LEFT,i==3?LivePanel::StatusHeadingId:0);
             modeLabel=control(L"STATIC",L"Game and job type",SS_LEFT,0);
             modeCombo=control(WC_COMBOBOXW,L"",WS_TABSTOP|CBS_DROPDOWNLIST|CBS_HASSTRINGS|CBS_OWNERDRAWFIXED,300);
             for(const int modeId:{0,1,4,2,3,5}){const auto row=SendMessageW(modeCombo,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(modeLabels[static_cast<size_t>(modeId)]));SendMessageW(modeCombo,CB_SETITEMDATA,static_cast<WPARAM>(row),modeId);}
@@ -376,9 +381,9 @@ static LRESULT CALLBACK procedure(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             AdjustWindowRectExForDpi(&r,WS_OVERLAPPEDWINDOW,FALSE,0,dpi);info->ptMinTrackSize={r.right-r.left,r.bottom-r.top};return 0;
         }
         case WM_DPICHANGED: {const auto r=reinterpret_cast<RECT*>(lp);SetWindowPos(hwnd,nullptr,r->left,r->top,r->right-r->left,r->bottom-r->top,SWP_NOZORDER|SWP_NOACTIVATE);fonts();layout();return 0;}
-        case WM_CTLCOLORSTATIC:{const auto control=reinterpret_cast<HWND>(lp);const int id=GetDlgCtrlID(control);const auto dc=reinterpret_cast<HDC>(wp);const auto brush=theme.color(dc,id==617||id==618,id==619||!IsWindowEnabled(control));if(id==LivePanel::RoadTrainWarningId)SetTextColor(dc,appOptions.dark?RGB(255,100,100):RGB(190,0,0));return brush;}
+        case WM_CTLCOLORSTATIC:{const auto control=reinterpret_cast<HWND>(lp);const int id=GetDlgCtrlID(control);const auto dc=reinterpret_cast<HDC>(wp);if(liveMode&&livePanel&&livePanel->statusNeedsAttention()&&id==LivePanel::StatusTextId)return theme.attentionColor(dc,livePanel->statusPulseBright());const auto brush=theme.color(dc,id==617||id==618,id==619||!IsWindowEnabled(control));if(id==LivePanel::RoadTrainWarningId)SetTextColor(dc,appOptions.dark?RGB(255,100,100):RGB(190,0,0));if(liveMode&&livePanel&&livePanel->statusNeedsAttention()&&id==LivePanel::StatusHeadingId)SetTextColor(dc,theme.attentionForeground());return brush;}
         case WM_CTLCOLORBTN:return theme.color(reinterpret_cast<HDC>(wp),false,!IsWindowEnabled(reinterpret_cast<HWND>(lp)));
-        case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:return theme.color(reinterpret_cast<HDC>(wp),true);
+        case WM_CTLCOLOREDIT:case WM_CTLCOLORLISTBOX:if(liveMode&&livePanel&&livePanel->statusNeedsAttention()&&GetDlgCtrlID(reinterpret_cast<HWND>(lp))==LivePanel::StatusTextId)return theme.attentionColor(reinterpret_cast<HDC>(wp),livePanel->statusPulseBright());return theme.color(reinterpret_cast<HDC>(wp),true);
         case WM_ERASEBKGND:{RECT area;GetClientRect(hwnd,&area);const auto dc=reinterpret_cast<HDC>(wp);FillRect(dc,&area,theme.backgroundHandle());const auto dpi=static_cast<int>(GetDpiForWindow(hwnd));paintPageBoxes(dc,MulDiv(area.right,96,dpi),MulDiv(area.bottom,96,dpi));return TRUE;}
         case WM_DESTROY:RemovePropW(hwnd,dispatchLauncher::windowProperty);KillTimer(hwnd,1);PostQuitMessage(0);return 0;
         }

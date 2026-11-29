@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.14 — Route guidance and driving extras, test pre-release, 29 November 2026
+
+- Guide multi-drop setup through pickup, final company and intermediate stops.
+- Recover unavailable round trips without locking the form; auto-select a sole
+  compatible return company.
+- Highlight dispatch errors with red text, an attention heading and brief pulses.
+- Bundle ATS mod 1.3.0 and ETS2 mod 1.3.1 with standard dual wheels, GT Eaton R5
+  gearboxes and truck speed limits of 80 mph / 100 km/h respectively.
+- Add R5 transmission choices for MAN Lion's Coach, Scania Touring and Volvo 9700
+  from the ETS2 Coaches DLC. Retain existing truck parts and trailer resources.
+- Include Trilex compatibility choices; Overfloater's separate Trilex rims mod
+  remains required. Disable old separate speed-limiter mods when updating.
+- Automated app, mod and installer checks passed; new wheels, bus gearboxes and
+  limiter behavior still need in-game confirmation.
+
 ## 0.3.9 — Australian road trains, test pre-release, 28 November 2026
 
 - Accept up to four cargo trailers in ATS and ETS2, excluding recognised dollies.

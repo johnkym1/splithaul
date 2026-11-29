@@ -10,6 +10,7 @@ class LivePanel {
 public:
     static constexpr int DispatchId=500;
     static constexpr int RoadTrainWarningId=415;
+    static constexpr int StatusTextId=416,StatusHeadingId=417;
     static constexpr UINT RestartReviewMessage=WM_APP+74;
     static constexpr UINT ProfileTitleMessage=WM_APP+89;
     LivePanel(HWND parent,HINSTANCE instance,const std::filesystem::path& project);
@@ -24,10 +25,17 @@ public:
     void setRandom(bool value);
     void setFullCapacity(bool value){fullCapacity=value;}
     bool shouldWarnOnClose() const;
+    bool statusNeedsAttention() const {return statusAttention;}
+    bool statusPulseBright() const {return attentionPulse;}
     bool connectedGameExited() const {return connectedDuringRun&&gameClosed;}
     std::filesystem::path activeProfileData() const {return profileData;}
 private:
     bool fullCapacity=false;
+    bool statusAttention=false,attentionPulse=false,attentionRequested=false;
+    uint64_t attentionStarted=0;
+    std::string attentionMessage;
+    RECT statusArea{};
+    void updateStatus(const std::string& message,bool attention,uint64_t now=GetTickCount64());
     friend struct LivePanelSelectionTest;
     HWND parent;HINSTANCE instance;std::filesystem::path project,bridge,profileData;
     std::unique_ptr<ats::Catalog> catalog;
@@ -44,6 +52,7 @@ private:
     ats::TripChoices tripChoices;
     void loadTripPreferences();
     void saveTripPreferences();
+    std::vector<ats::Choice> returnCompanies() const;
     void refreshTripChoices();
     unsigned readPreferredKm() const;
     bool multiDrop=false;

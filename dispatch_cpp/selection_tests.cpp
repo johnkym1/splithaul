@@ -10,6 +10,7 @@ struct LivePanelSelectionTest {
         const auto app=GetModuleHandleW(nullptr);
         const auto parent=CreateWindowW(L"STATIC",L"Selection test",0,0,0,0,0,nullptr,nullptr,app,nullptr);
         if(!parent)throw std::runtime_error("Cannot create isolated selection test window");
+        const auto statusHeading=CreateWindowW(L"STATIC",L"Dispatch status",WS_CHILD,0,0,0,0,parent,reinterpret_cast<HMENU>(static_cast<INT_PTR>(LivePanel::StatusHeadingId)),app,nullptr);
         LivePanel panel(parent,app,project);
         if(!panel.catalog)throw std::runtime_error("Selection test catalog failed");
         auto& catalog=*panel.catalog;catalog.filterDlcs=false;
@@ -98,6 +99,37 @@ struct LivePanelSelectionTest {
         panel.status["trailer"]["trailer_count"]=5;panel.render();check(!IsWindowEnabled(panel.combos[0]),"ETS2 accepted five trailers");
         dispatchGame::select(false);panel.render();check(!IsWindowEnabled(panel.combos[0]),"ATS accepted five trailers");
         panel.status["trailer"]["trailer_count"]=3;panel.setRandom(false);panel.setTwoStop(true);panel.setMultiDrop(true);
+        auto stopsLocked=[&](){return !IsWindowEnabled(panel.combos[3])&&!IsWindowEnabled(panel.combos[4])&&!IsWindowEnabled(panel.stopEditorCombo)&&!IsWindowEnabled(panel.stopCountCombo)&&!IsWindowEnabled(panel.selectionCombo)&&!IsWindowEnabled(panel.generateButton);};
+        auto helpContains=[&](const wchar_t* expected){wchar_t message[512]={};GetWindowTextW(panel.help,message,512);return std::wstring(message).find(expected)!=std::wstring::npos;};
+        for(const bool ets:{false,true}){
+            dispatchGame::select(ets);
+            panel.selected.fill({});panel.intermediateDrops.assign(2,{});panel.editingDrop=0;panel.dropCount=3;panel.tripKey.clear();panel.choices();panel.render();
+            check(IsWindowEnabled(panel.combos[0])&&!IsWindowEnabled(panel.combos[1])&&!IsWindowEnabled(panel.combos[2]),"Empty multi-drop did not start at pickup city");
+            check(!IsWindowEnabled(panel.combos[5])&&!IsWindowEnabled(panel.combos[6])&&stopsLocked(),"Empty pickup unlocked later sections");
+            check(!IsWindowEnabled(panel.distanceEdit)&&!IsWindowEnabled(panel.roundTripCheck)&&helpContains(L"Step 1"),"Pickup prerequisite missing from route preferences or guidance");
+            choose(0,"a");
+            check(IsWindowEnabled(panel.combos[1])&&!IsWindowEnabled(panel.combos[2])&&!IsWindowEnabled(panel.combos[5])&&stopsLocked(),"Pickup city alone unlocked cargo or deliveries");
+            choose(1,"depot");
+            check(IsWindowEnabled(panel.combos[2])&&!IsWindowEnabled(panel.combos[5])&&stopsLocked(),"Pickup company alone unlocked deliveries");
+            choose(2,"wood");
+            check(IsWindowEnabled(panel.combos[5])&&!IsWindowEnabled(panel.combos[6])&&stopsLocked(),"Complete pickup did not unlock only final city");
+            check(IsWindowEnabled(panel.distanceEdit)&&IsWindowEnabled(panel.roundTripCheck)&&helpContains(L"Step 2"),"Final-destination stage lacks preferences or guidance");
+            choose(5,"c");
+            check(IsWindowEnabled(panel.combos[6])&&stopsLocked()&&helpContains(L"Choose final delivery company"),"Final city without company unlocked remaining deliveries");
+            check(!IsWindowEnabled(panel.labels[4])&&!IsWindowEnabled(panel.percentLabel),"Locked delivery section labels were not muted");
+            const auto incompleteSelection=panel.selected;const auto incompleteDrops=panel.intermediateDrops;const auto oldEditing=panel.editingDrop;
+            SendMessageW(panel.stopEditorCombo,CB_SETCURSEL,1,0);panel.command(410,CBN_SELCHANGE);panel.command(412,BN_CLICKED);
+            check(panel.selected==incompleteSelection&&panel.intermediateDrops==incompleteDrops&&panel.editingDrop==oldEditing,"Disabled stop controls changed an incomplete itinerary");
+            choose(6,"depot");
+            check(IsWindowEnabled(panel.combos[3])&&!IsWindowEnabled(panel.combos[4])&&IsWindowEnabled(panel.stopEditorCombo)&&IsWindowEnabled(panel.stopCountCombo)&&IsWindowEnabled(panel.selectionCombo)&&IsWindowEnabled(panel.generateButton),"Final company did not unlock stop planning");
+            check(helpContains(L"Step 3")&&IsWindowEnabled(panel.percentLabel),"Unlocked stop planning retained disabled guidance");
+            choose(3,"b");check(IsWindowEnabled(panel.combos[4]),"Delivery city did not unlock its company");choose(4,"depot");
+            choose(5,"d");
+            check(panel.selected[6].empty()&&stopsLocked(),"Changing final city did not relock stops until company was chosen");
+            choose(5,"c");choose(6,"depot");choose(1,"depot");
+            check(panel.selected[2].empty()&&!IsWindowEnabled(panel.combos[5])&&!IsWindowEnabled(panel.combos[6])&&stopsLocked(),"Changing pickup did not reset and relock downstream sections");
+        }
+        dispatchGame::select(false);
         panel.selected={"a","depot","wood","","","c","depot"};panel.generateDrops();panel.render();
         check(panel.dropRoutes().size()==3&&panel.dropRoutes().front().targetCity=="b"&&panel.dropRoutes()[1].targetCity=="f"&&panel.dropRoutes().back().targetCity=="c","Multi-drop generator did not retain ordered deliveries");
         const auto firstDrop=panel.intermediateDrops.front();
@@ -108,16 +140,78 @@ struct LivePanelSelectionTest {
         check(SendMessageW(panel.stopCountCombo,CB_GETCOUNT,0,0)==1,"Short route offered unavailable delivery counts");
         SetWindowTextW(panel.distanceEdit,L"1000");panel.command(413,EN_KILLFOCUS);
         SendMessageW(panel.stopCountCombo,CB_SETCURSEL,1,0);panel.command(409,CBN_SELCHANGE);check(panel.dropCount==4&&panel.intermediateDrops.size()==3&&panel.intermediateDrops[1][0]=="f","Changing stop count lost existing deliveries");
-        catalog.locations["a"].insert("other");SendMessageW(panel.roundTripCheck,BM_SETCHECK,BST_CHECKED,0);panel.command(414,BN_CLICKED);choose(6,"other");panel.generateDrops();panel.render();
+        for(const bool ets:{false,true}){
+            dispatchGame::select(ets);
+            const auto priorSelection=panel.selected;const auto priorDrops=panel.intermediateDrops;const auto priorCount=panel.dropCount;
+            SendMessageW(panel.roundTripCheck,BM_SETCHECK,BST_CHECKED,0);panel.command(414,BN_CLICKED);
+            check(!panel.roundTrip&&SendMessageW(panel.roundTripCheck,BM_GETCHECK,0,0)==BST_UNCHECKED,"Unavailable round trip stayed checked");
+            check(panel.selected==priorSelection&&panel.intermediateDrops==priorDrops&&panel.dropCount==priorCount&&panel.preferredKm==1000,"Unavailable round trip destroyed the existing itinerary");
+            check(panel.sendError.find("no different company")!=std::string::npos&&IsWindowEnabled(panel.combos[5])&&IsWindowEnabled(panel.generateButton),"Unavailable return did not explain the problem or keep one-way planning usable");
+            check(panel.statusNeedsAttention()&&panel.statusPulseBright(),"Failed round-trip click did not draw attention to its error");
+            panel.attentionStarted=0;panel.updateStatus(panel.attentionMessage,true,7000);
+            check(!panel.statusPulseBright(),"Same error kept flashing after the attention period");
+            SendMessageW(panel.roundTripCheck,BM_SETCHECK,BST_CHECKED,0);panel.command(414,BN_CLICKED);
+            check(panel.statusPulseBright(),"Repeated failed round-trip click did not restart the brief pulse");
+            // Reopen a preference saved by an older build, like the user's
+            // Manchester/LkwLog/Canned Beef case (only the pickup accepts it).
+            panel.roundTrip=true;panel.selected[5]="a";panel.selected[6].clear();panel.choices();panel.render();
+            check(!panel.roundTrip&&panel.selected[5].empty()&&IsWindowEnabled(panel.combos[5])&&stopsLocked(),"Saved impossible round trip trapped final destination selection");
+            check(live::readJson(panel.project/"multi_drop_preferences.json").at(dispatchGame::id).at("round_trip")==false,"Impossible saved round-trip preference was not corrected");
+            choose(5,"c");choose(6,"depot");panel.generateDrops();panel.render();
+        }
+        dispatchGame::select(false);
+        catalog.locations["a"].insert("other");SendMessageW(panel.roundTripCheck,BM_SETCHECK,BST_CHECKED,0);panel.command(414,BN_CLICKED);
+        check(panel.selected[6]=="other"&&IsWindowEnabled(panel.generateButton)&&IsWindowEnabled(panel.combos[6])&&IsWindowEnabled(panel.roundTripCheck)&&IsWindowEnabled(panel.distanceEdit),"Only compatible return company was not selected automatically");
+        choose(6,"other");panel.generateDrops();panel.render();
         check(panel.selected[5]=="a"&&!IsWindowEnabled(panel.combos[5])&&ats::tripFits(catalog,panel.dropRoutes(),panel.body,panel.tripChoices),"Round-trip selection failed");
         check(panel.options[6].size()==1&&panel.options[6][0].id=="other","Return offered original pickup depot");
+        panel.online=false;panel.render();check(stopsLocked()&&!IsWindowEnabled(panel.distanceEdit)&&!IsWindowEnabled(panel.roundTripCheck),"Disconnected planner left route editing enabled");panel.online=true;panel.render();
         const auto preference=live::readJson(panel.project/"multi_drop_preferences.json");check(preference.at("ats").at("round_trip")==true&&preference.at("ats").at("preferred_km")==1000,"Trip preference not persisted");
+        // Multiple compatible return depots still require an explicit choice.
+        catalog.locations["a"].insert("second_return");catalog.incoming["second_return"]={"wood"};
+        SendMessageW(panel.roundTripCheck,BM_SETCHECK,BST_UNCHECKED,0);panel.command(414,BN_CLICKED);
+        SendMessageW(panel.roundTripCheck,BM_SETCHECK,BST_CHECKED,0);panel.command(414,BN_CLICKED);
+        check(panel.roundTrip&&panel.options[6].size()==2&&panel.selected[6].empty()&&IsWindowEnabled(panel.combos[6])&&stopsLocked(),"Multiple return depots were silently chosen or left unselectable");
+        choose(6,"second_return");panel.choices();panel.render();
+        check(panel.selected[6]=="second_return"&&IsWindowEnabled(panel.generateButton),"Manual return company was not retained or failed to unlock planning");
+        // A cargo/pickup change while round trip is on also must recover.
+        catalog.locations["a"].erase("other");catalog.locations["a"].erase("second_return");panel.choices();panel.render();
+        check(!panel.roundTrip&&IsWindowEnabled(panel.combos[5])&&panel.selected[6].empty(),"Lost return-company compatibility left the form locked");
+        choose(5,"c");choose(6,"depot");panel.generateDrops();panel.render();
         panel.lastId=live::uniqueId();panel.lastSession="multi-session";panel.status["session_id"]=panel.lastSession;panel.submitted=live::utcMs();panel.render();
         check(!IsWindowEnabled(panel.stopCountCombo)&&!IsWindowEnabled(panel.stopEditorCombo)&&!IsWindowEnabled(panel.generateButton),"Pending multi-drop allowed itinerary edits");
         panel.lastId.clear();panel.lastSession.clear();panel.submitted=0;panel.setMultiDrop(false);panel.setTwoStop(false);panel.render();
         check(IsWindowEnabled(panel.combos[3]),"Single delivery did not recover after multi-drop");
+        auto statusCaption=[&](HWND control){wchar_t caption[1024]={};GetWindowTextW(control,caption,1024);return std::wstring(caption);};
+        panel.sendError="Example dispatch error";panel.render();
+        check(panel.statusNeedsAttention()&&statusCaption(panel.statusText).find(L"ATTENTION REQUIRED\r\nExample dispatch error")==0,"Dispatch error lacked a visible attention prefix");
+        check(statusCaption(statusHeading)==L"Dispatch status - attention","Error did not change the panel heading");
+        panel.sendError.clear();panel.render();
+        check(!panel.statusNeedsAttention()&&statusCaption(statusHeading)==L"Dispatch status","Cleared error did not restore ordinary status styling");
+        panel.lastId="attention-test";panel.lastSession="attention-session";panel.status["session_id"]=panel.lastSession;
+        for(const auto failure:{"rejected","failed","uncertain","ended_unconfirmed"}){
+            panel.result={{"state",failure},{"message","Dispatch needs checking"}};panel.render();
+            check(panel.statusNeedsAttention(),"Failed or unconfirmed dispatch receipt was not highlighted");
+        }
+        for(const auto success:{"delivered","cancelled"}){
+            panel.result={{"state",success},{"message","Finished"}};panel.render();
+            check(!panel.statusNeedsAttention(),"Normal completion or confirmed cancellation was labelled an error");
+        }
+        panel.lastId.clear();panel.lastSession.clear();panel.result=live::Json::object();
+        panel.historyError="Could not save history";panel.render();check(panel.statusNeedsAttention(),"History-save error was not highlighted");panel.historyError.clear();
+        panel.status["disabled"]=true;panel.render();check(panel.statusNeedsAttention(),"Disabled dispatcher was not highlighted");panel.status["disabled"]=false;
+        panel.cancelMessage="Dispatch stopped; ATS did not confirm cancellation.";panel.render();check(panel.statusNeedsAttention(),"Unconfirmed cancellation was not highlighted");panel.cancelMessage.clear();
+        panel.online=false;panel.render();check(!panel.statusNeedsAttention(),"Ordinary offline startup was labelled an error");panel.online=true;
+        panel.updateStatus("Attention timing",true,1000);check(panel.statusPulseBright(),"Attention did not start bright");
+        panel.updateStatus("Attention timing",true,2000);check(!panel.statusPulseBright()&&panel.attentionStarted==1000,"Timer refresh restarted the pulse");
+        panel.updateStatus("Attention timing",true,3000);check(panel.statusPulseBright(),"Second slow pulse was missing");
+        panel.updateStatus("Attention timing",true,5000);check(!panel.statusPulseBright()&&panel.statusNeedsAttention(),"Pulse did not settle to a steady alert");
+        panel.updateStatus("Attention timing",true,10000);check(!panel.statusPulseBright()&&panel.attentionStarted==1000,"Unchanged error restarted pulsing");
+        panel.attentionRequested=true;panel.updateStatus("Attention timing",true,11000);check(panel.statusPulseBright()&&panel.attentionStarted==11000,"Explicit retry did not draw attention again");
+        panel.updateStatus("Different error",true,12000);check(panel.attentionStarted==12000,"New error did not restart attention");
+        panel.updateStatus("Ready",false,13000);check(!panel.statusNeedsAttention()&&!panel.statusPulseBright()&&statusCaption(panel.statusText)==L"Ready","Normal status retained the error treatment");
         DestroyWindow(parent);
-        std::cout<<"PASS: "<<count<<" isolated selection checks: either city first, compatible automatic replacement and independent companies.\n";
+        std::cout<<"PASS: "<<count<<" isolated selection checks: staged multi-drop setup, route preferences and single/dual selection regressions.\n";
     }
 };
 int wmain(int argc,wchar_t** argv){try{if(argc!=2)throw std::runtime_error("Expected project path");LivePanelSelectionTest::run(argv[1]);return 0;}catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}}

@@ -92,6 +92,12 @@ public:
         RedrawWindow(window,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_ALLCHILDREN|RDW_FRAME);
     }
     LRESULT color(HDC dc,bool input,bool disabled=false)const{SetTextColor(dc,disabled?muted:foreground);SetBkColor(dc,input?surface:background);SetBkMode(dc,OPAQUE);return reinterpret_cast<LRESULT>(input?surfaceBrush:backgroundBrush);}
+    COLORREF attentionForeground()const{return dark?RGB(255,130,140):RGB(170,15,35);}
+    LRESULT attentionColor(HDC dc,bool pulse)const{
+        const auto face=dark?(pulse?RGB(70,20,30):RGB(43,16,23)):(pulse?RGB(255,215,223):RGB(255,237,240));
+        SetTextColor(dc,attentionForeground());SetBkColor(dc,face);SetBkMode(dc,OPAQUE);SetDCBrushColor(dc,face);
+        return reinterpret_cast<LRESULT>(GetStockObject(DC_BRUSH));
+    }
     bool draw(const DRAWITEMSTRUCT& item)const{
         if(item.CtlType!=ODT_BUTTON&&item.CtlType!=ODT_COMBOBOX)return false;
         const bool disabled=(item.itemState&ODS_DISABLED)!=0,pressed=(item.itemState&ODS_SELECTED)!=0,hover=GetPropW(item.hwndItem,hoverProperty)!=nullptr;const int dpi=static_cast<int>(GetDpiForWindow(item.hwndItem));

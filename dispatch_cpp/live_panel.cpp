@@ -92,7 +92,7 @@ LivePanel::LivePanel(HWND h,HINSTANCE app,const std::filesystem::path& root):par
     cancelTooltip=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,WS_POPUP|TTS_ALWAYSTIP|TTS_NOPREFIX,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,parent,nullptr,instance,nullptr);
     if(cancelTooltip){TOOLINFOW tool={};tool.cbSize=sizeof(tool);tool.uFlags=TTF_SUBCLASS;tool.hwnd=parent;tool.uId=503;tool.lpszText=const_cast<wchar_t*>(L"");SendMessageW(cancelTooltip,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&tool));SendMessageW(cancelTooltip,TTM_SETMAXTIPWIDTH,0,350);}
     const DWORD textStyle=WS_CHILD|WS_TABSTOP|WS_VSCROLL|ES_MULTILINE|ES_READONLY|ES_AUTOVSCROLL;
-    statusText=CreateWindowW(L"EDIT",L"",textStyle,0,0,0,0,parent,nullptr,instance,nullptr);jobText=CreateWindowW(L"EDIT",L"",textStyle,0,0,0,0,parent,nullptr,instance,nullptr);tick();
+    statusText=CreateWindowW(L"EDIT",L"",textStyle,0,0,0,0,parent,reinterpret_cast<HMENU>(static_cast<INT_PTR>(StatusTextId)),instance,nullptr);jobText=CreateWindowW(L"EDIT",L"",textStyle,0,0,0,0,parent,nullptr,instance,nullptr);tick();
 }
 void LivePanel::selectGame(bool ets) {
     if(dispatchGame::isETS2()==ets)return;
@@ -181,6 +181,12 @@ void LivePanel::refreshTripChoices() {
     if(availableDropCount<tripChoices.maximum)tripChoices.message="Cargo capacity limits this route to "+std::to_string(availableDropCount)+" deliveries (at least one whole unit each).";
     refreshDropEditor();
 }
+std::vector<ats::Choice> LivePanel::returnCompanies() const {
+    if(!catalog||selected[0].empty()||selected[1].empty()||selected[2].empty())return {};
+    auto companies=catalog->companies(selected[0],body,selected[2],false);
+    companies.erase(std::remove_if(companies.begin(),companies.end(),[&](const ats::Choice& c){return c.id==selected[1];}),companies.end());
+    return companies;
+}
 void LivePanel::generateDrops() {
     if(!catalog)throw std::runtime_error("The cargo catalog is unavailable.");
     preferredKm=readPreferredKm();
@@ -208,6 +214,7 @@ void LivePanel::layout(int width,int height,UINT dpi) {
     const int buttonWidth=(width-112)/3;
     place(dispatchButton,44,page.actionsTop+38,buttonWidth,36);place(acknowledgeButton,56+buttonWidth,page.actionsTop+38,buttonWidth,36);place(cancelButton,68+buttonWidth*2,page.actionsTop+38,buttonWidth,36);
     const int column=(width-64)/2;
+    statusArea={MulDiv(22,static_cast<int>(dpi),96),MulDiv(page.statusTop-2,static_cast<int>(dpi),96),MulDiv(26+column,static_cast<int>(dpi),96),MulDiv(page.statusTop+page.statusHeight+2,static_cast<int>(dpi),96)};
     place(statusText,44,page.statusTop+40,column-40,page.statusHeight-56);place(jobText,60+column,page.statusTop+40,column-40,page.statusHeight-56);
     if(cancelTooltip){RECT area={};GetWindowRect(cancelButton,&area);MapWindowPoints(HWND_DESKTOP,parent,reinterpret_cast<POINT*>(&area),2);TOOLINFOW tool={};tool.cbSize=sizeof(tool);tool.hwnd=parent;tool.uId=503;tool.rect=area;SendMessageW(cancelTooltip,TTM_NEWTOOLRECTW,0,reinterpret_cast<LPARAM>(&tool));}
 }
@@ -230,10 +237,20 @@ void LivePanel::choices() {
     const bool autoMiddle=twoStop&&!multiDrop&&randomMiddle&&online&&!body.empty()&&(lastId.empty()||formClearedId==lastId)&&!shouldWarnOnClose()&&!awaiting&&!ats::canConfirmUnrecordedCompletion(savedPlan,lastId,lastSession,formClearedId,plan,result,status,live::utcMs());
     // Populate the final city first so its current value can constrain the first stop.
     for(const size_t i:{0u,1u,2u,5u,6u,3u,4u}) {
-        if(multiDrop&&roundTrip&&i==5&&!shouldWarnOnClose()&&!awaiting)selected[5]=selected[0];
+        if(multiDrop&&roundTrip&&i==5&&!shouldWarnOnClose()&&!awaiting){
+            // A saved round-trip preference or a changed pickup/cargo must not
+            // strand the form at a return city with no selectable company.
+            if(online&&!selected[0].empty()&&!selected[1].empty()&&!selected[2].empty()&&returnCompanies().empty()){
+                roundTrip=false;SendMessageW(roundTripCheck,BM_SETCHECK,BST_UNCHECKED,0);
+                if(selected[5]==selected[0]){selected[5].clear();selected[6].clear();}
+                sendError="Round trip turned off: no different company in the pickup city accepts this cargo. Choose a final destination, or change pickup/cargo for a round trip.";
+                try{saveTripPreferences();}catch(const std::exception& ex){sendError+="\r\n"+std::string(ex.what());}
+            }else selected[5]=selected[0];
+        }
         if(multiDrop&&i==3)refreshTripChoices();
         options[i].clear();if(catalog){if(i==0)options[i]=catalog->sourceCities(body);else if(i==1)options[i]=catalog->companies(selected[0],body,"",true);else if(i==2)options[i]=catalog->cargoes(selected[1],body);else if(i==3&&twoStop&&!multiDrop)options[i]=catalog->firstStops(selected[2],selected[0],selected[5]);else if(i==3||i==5){options[i]=catalog->destinationCities(selected[2]);if(i==5&&twoStop&&!multiDrop)options[i].erase(std::remove_if(options[i].begin(),options[i].end(),[&](const ats::Choice& c){return catalog->firstStops(selected[2],selected[0],c.id).empty();}),options[i].end());}else options[i]=catalog->companies(selected[i-1],body,selected[2],false);}
         if(multiDrop&&i==6&&selected[0]==selected[5])options[i].erase(std::remove_if(options[i].begin(),options[i].end(),[&](const ats::Choice& c){return c.id==selected[1];}),options[i].end());
+        if(multiDrop&&roundTrip&&i==6&&online&&!shouldWarnOnClose()&&!awaiting&&options[i].size()==1)selected[i]=options[i].front().id;
         if(multiDrop&&i==3&&!shouldWarnOnClose()&&!awaiting)options[i].erase(std::remove_if(options[i].begin(),options[i].end(),[&](const ats::Choice& c){return !tripChoices.cities.count(c.id);}),options[i].end());
         if(autoMiddle&&(i==3||i==4)&&!selected[5].empty()&&!options[i].empty()&&std::none_of(options[i].begin(),options[i].end(),[&](const ats::Choice& c){return c.id==selected[i];})){
             const auto index=std::uniform_int_distribution<size_t>(0,options[i].size()-1)(randomEngine);
@@ -250,6 +267,25 @@ void LivePanel::choices() {
         SendMessageW(combos[i],CB_SETCURSEL,static_cast<WPARAM>(chosen),0);
     }if(multiDrop)intermediateDrops.at(editingDrop)={selected[3],selected[4]};syncing=false;
 }
+void LivePanel::updateStatus(const std::string& message,bool attention,uint64_t now) {
+    const bool announce=attention&&(!statusAttention||message!=attentionMessage||attentionRequested);
+    if(announce)attentionStarted=now;
+    // Two slow pulses, then a steady red alert. Routine timer refreshes must
+    // never restart the pulse; a new failed user action may draw attention again.
+    const auto elapsed=now-attentionStarted;
+    const bool pulse=attention&&elapsed<4000&&(elapsed/1000)%2==0;
+    const bool repaint=announce||attention!=statusAttention||pulse!=attentionPulse;
+    statusAttention=attention;attentionPulse=pulse;attentionMessage=message;attentionRequested=false;
+    text(statusText,attention?"ATTENTION REQUIRED\r\n"+message:message);
+    const auto heading=GetDlgItem(parent,StatusHeadingId);
+    if(heading)text(heading,attention?"Dispatch status - attention":"Dispatch status");
+    if(announce){SendMessageW(statusText,EM_SETSEL,0,0);SendMessageW(statusText,EM_SCROLLCARET,0,0);}
+    if(repaint){
+        InvalidateRect(statusText,nullptr,TRUE);
+        if(heading)InvalidateRect(heading,nullptr,TRUE);
+        if(statusArea.right>statusArea.left)InvalidateRect(parent,&statusArea,TRUE);
+    }
+}
 void LivePanel::render() {
     const auto t=status.value("trailer",live::Json::object());const auto j=status.value("job",live::Json::object());
     const auto resultState=result.value("state",std::string());
@@ -263,19 +299,34 @@ void LivePanel::render() {
     const bool review=online&&ats::canConfirmUnrecordedCompletion(savedPlan,lastId,lastSession,formClearedId,plan,result,status,live::utcMs());
     const bool needsAcknowledgement=awaiting||review;
     const bool attached=online&&!profileData.empty()&&t.value("connected",false)&&live::supportedTrailer(t)&&!body.empty();
-    for(size_t i=0;i<7;++i)EnableWindow(combos[i],attached&&!pending&&!needsAcknowledgement&&!(twoStop&&!multiDrop&&randomMiddle&&(i==3||i==4))&&(i==0||!selected[(i==3||i==5)?2:i-1].empty())&&!options[i].empty());
+    const bool pickupComplete=!selected[0].empty()&&!selected[1].empty()&&!selected[2].empty();
+    const bool finalComplete=pickupComplete&&catalog&&catalog->valid(finalRoute(),body);
+    const bool editable=attached&&!pending&&!needsAcknowledgement;
+    for(size_t i=0;i<7;++i){
+        bool prerequisite=i==0||!selected[(i==3||i==5)?2:i-1].empty();
+        if(multiDrop){
+            if(i==5||i==6)prerequisite=prerequisite&&pickupComplete;
+            if(i==3||i==4)prerequisite=prerequisite&&finalComplete;
+        }
+        EnableWindow(combos[i],editable&&!(twoStop&&!multiDrop&&randomMiddle&&(i==3||i==4))&&prerequisite&&!options[i].empty());
+    }
     if(multiDrop&&roundTrip)EnableWindow(combos[5],FALSE);
-    for(const size_t i:{3u,4u})EnableWindow(labels[i],IsWindowEnabled(combos[i]));
+    for(size_t i=0;i<7;++i)EnableWindow(labels[i],IsWindowEnabled(combos[i]));
     unsigned percent=50;bool percentageValid=true;try{if(twoStop&&!multiDrop)percent=remainingPercent();}catch(...){percentageValid=false;}
     EnableWindow(percentEdit,!pending&&!needsAcknowledgement);
     EnableWindow(percentSpin,!pending&&!needsAcknowledgement);
     bool distanceValid=true;try{if(multiDrop)distanceValid=readPreferredKm()==preferredKm;}catch(...){distanceValid=false;}
     const bool valid=catalog&&(multiDrop?(distanceValid&&dropCount<=availableDropCount&&ats::tripFits(*catalog,dropRoutes(),body,tripChoices)):(percentageValid&&catalog->valid(route(),body)&&(!twoStop||(catalog->valid(finalRoute(),body)&&catalog->alongRoute(selected[0],selected[3],selected[5])))));
     text(dispatchButton,multiDrop?"Start multi-drop plan":twoStop?"Start two-stop plan":"Dispatch job to ATS");
-    for(auto control:{stopCountCombo,stopEditorCombo,selectionCombo})EnableWindow(control,!pending&&!needsAcknowledgement);
-    for(auto control:{distanceEdit,roundTripCheck})EnableWindow(control,!pending&&!needsAcknowledgement);
-    EnableWindow(stopCountCombo,!pending&&!needsAcknowledgement&&availableDropCount>=3);
-    EnableWindow(generateButton,attached&&!pending&&!needsAcknowledgement&&catalog&&catalog->valid(finalRoute(),body)&&SendMessageW(selectionCombo,CB_GETCURSEL,0,0)==0);
+    const bool stopsEditable=editable&&finalComplete;
+    for(auto control:{stopEditorCombo,selectionCombo})EnableWindow(control,stopsEditable);
+    // Route preferences affect the final destination, so keep them available
+    // after pickup is complete even while a return company needs selecting.
+    for(auto control:{distanceEdit,roundTripCheck,distanceLabel})EnableWindow(control,editable&&pickupComplete);
+    EnableWindow(stopCountCombo,stopsEditable&&availableDropCount>=3);
+    if(multiDrop)EnableWindow(percentLabel,stopsEditable);
+    else EnableWindow(percentLabel,IsWindowEnabled(percentEdit));
+    EnableWindow(generateButton,stopsEditable&&availableDropCount>=3&&distanceValid&&SendMessageW(selectionCombo,CB_GETCURSEL,0,0)==0);
     EnableWindow(dispatchButton,attached&&pendingCancelId.empty()&&status.value("can_queue",false)&&!pending&&!needsAcknowledgement&&valid);
     EnableWindow(acknowledgeButton,needsAcknowledgement);
     text(acknowledgeButton,awaiting&&resultState=="cancelled"?"Acknowledge cancellation":review?"Review job outcome":"Acknowledge completion");
@@ -300,7 +351,11 @@ void LivePanel::render() {
         }
         text(trailerText,description);
     }
-    text(help,multiDrop?"Choose pickup and final destination, then Generate stops or select each delivery manually.\r\nEven cargo split; all trailers stay attached. Final destination counts as one stop.":twoStop?(randomMiddle?"Choose Final delivery. A compatible first city and company are picked randomly.\r\nFirst leg: maximum load. Final leg: selected percentage. Shift+F9 opens Dispatch.":"Choose either delivery city first. First delivery follows the route to Final.\r\nFirst leg: maximum load. Final leg: selected percentage. Shift+F9 opens Dispatch."):"Compatible cargo only. Jobs use the maximum whole-unit load.\r\nShift+F9 opens SplitHaul from ATS.");
+    const std::string multiDropHelp=!pickupComplete?
+        "Step 1: Choose pickup city, pickup company and cargo.\r\nComplete pickup to unlock the final destination.":!finalComplete?
+        (selected[5].empty()?"Step 2: Choose final delivery city, then final delivery company.\r\nComplete both to unlock the remaining deliveries.":"Step 2: Choose final delivery company to unlock the remaining deliveries.\r\nPreferred km and Round trip can be adjusted before choosing stops."):
+        "Step 3: Generate stops or select each delivery city and company manually.\r\nEven cargo split; all trailers stay attached. Final destination counts as one stop.";
+    text(help,multiDrop?multiDropHelp:twoStop?(randomMiddle?"Choose Final delivery. A compatible first city and company are picked randomly.\r\nFirst leg: maximum load. Final leg: selected percentage. Shift+F9 opens Dispatch.":"Choose either delivery city first. First delivery follows the route to Final.\r\nFirst leg: maximum load. Final leg: selected percentage. Shift+F9 opens Dispatch."):"Compatible cargo only. Jobs use the maximum whole-unit load.\r\nShift+F9 opens SplitHaul from ATS.");
     std::string message;
     if(!sendError.empty())message=sendError;
     else if(awaiting)message=resultState=="cancelled"?"Job cancelled.\r\nAcknowledge cancellation to clear this form and choose a new job.":(savedPlan?"All deliveries completed successfully.":"Delivery completed successfully.")+std::string("\r\nAcknowledge completion to clear this form and choose a new job.");
@@ -324,7 +379,13 @@ void LivePanel::render() {
     }
     if(!historyError.empty())message+="\r\nHistory: "+historyError;
     if(!cancelMessage.empty())message+="\r\n"+cancelMessage;
-    text(statusText,message);
+    // Keep a failed user action visible even while the plan has its own status.
+    if(!sendError.empty()&&message.find(sendError)==std::string::npos)message=sendError+"\r\n"+message;
+    const bool failedResult=!lastId.empty()&&!formClean&&currentSession&&
+        (resultState=="rejected"||resultState=="failed"||resultState=="uncertain"||resultState=="ended_unconfirmed"||receiptExpired);
+    const bool uncertainPlan=savedPlan&&currentSession&&!formClean&&planState=="uncertain";
+    const bool uncertainCancel=cancelMessage.find("not confirmed")!=std::string::npos||cancelMessage.find("could not be confirmed")!=std::string::npos||cancelMessage.find("did not confirm")!=std::string::npos;
+    updateStatus(message,!sendError.empty()||!historyError.empty()||failedResult||uncertainPlan||uncertainCancel||review||status.value("disabled",false));
     std::string jobDescription;
     if(online&&j.value("active",false)&&j.contains("route")) {try{
         const auto r=live::parseRoute(j["route"]);
@@ -536,8 +597,19 @@ void LivePanel::send() {
     tick();
 }
 bool LivePanel::command(int id,int notification) {
+    // Ignore stale notifications from controls that a preceding selection locked.
+    if(multiDrop&&!syncing&&id>=400&&id<=414){
+        const auto control=GetDlgItem(parent,id);
+        if(control&&!IsWindowEnabled(control))return true;
+    }
+    if(!syncing&&((id>=400&&id<=406&&notification==CBN_SELCHANGE)||(id>=409&&id<=411&&notification==CBN_SELCHANGE)||((id==412||id==414||id==DispatchId||id==502||id==503)&&notification==BN_CLICKED)))attentionRequested=true;
     if(multiDrop&&!syncing&&((id==413&&notification==EN_KILLFOCUS)||(id==414&&notification==BN_CLICKED))){
         if(shouldWarnOnClose()||ats::awaitingAcknowledgement(savedPlan,lastId,lastSession,formClearedId,plan,result))return true;
+        if(id==414&&SendMessageW(roundTripCheck,BM_GETCHECK,0,0)==BST_CHECKED&&returnCompanies().empty()){
+            SendMessageW(roundTripCheck,BM_SETCHECK,roundTrip?BST_CHECKED:BST_UNCHECKED,0);
+            sendError="Round trip unavailable: no different company in the pickup city accepts this cargo. Your destination and stops were kept. Change pickup/cargo, or continue one-way.";
+            render();return true;
+        }
         try{preferredKm=readPreferredKm();if(id==414){roundTrip=SendMessageW(roundTripCheck,BM_GETCHECK,0,0)==BST_CHECKED;selected[5]=roundTrip?selected[0]:std::string();selected[6].clear();intermediateDrops.assign(dropCount-1,{});selected[3].clear();selected[4].clear();}saveTripPreferences();tripKey.clear();sendError.clear();choices();}catch(const std::exception& ex){sendError=ex.what();}render();return true;
     }
     if(multiDrop&&id==413&&notification==EN_CHANGE&&!syncing&&statusText){render();return true;}

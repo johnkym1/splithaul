@@ -1,8 +1,8 @@
 GT MULTI-TRAILER COMBINATIONS - Made by Grumpyman
 
-Included with SplitHaul 0.3.6:
-  ATS mod 1.1.5 - GT Multi-Trailer Combinations - ATS
-  ETS2 mod 1.1.7 - GT Multi-Trailer Combinations - ETS2
+Included with SplitHaul 0.3.14:
+  ATS mod 1.3.0 - GT Multi-Trailer Combinations - ATS
+  ETS2 mod 1.3.1 - GT Multi-Trailer Combinations - ETS2
 Both mods include the SplitHaul tanker artwork and a plain-text website address:
 https://github.com/johnkym1/splithaul
 These packages target game version 1.62. DLC-specific trailers require their
@@ -66,6 +66,32 @@ triple and quad combinations. This warning does not prevent dispatch.
 
 These are test builds. New combinations still need in-game preview, purchase
 and driving verification. Try new combinations on a test profile first.
+
+WHEELS, EATON R5 AND SPEED LIMITER (MOD VERSION 1.3.0)
+Both packages include the standard Dual Wheels 4.1-test parts and the matching
+game's GT Eaton R5 1.0 transmissions. Choose wheel parts in trailer Customize
+and the Eaton transmission in truck Customize. Existing trailer defaults stay
+unchanged. Transmission choices for addon trucks still require those trucks.
+
+ETS2 version 1.3.1 also offers GT Eaton RTLO 18Speed R5 for MAN Lion's Coach,
+Scania Touring and Volvo 9700. Requires the Coaches DLC. Open bus customization
+and choose Transmission to fit it. Existing buses retain their current gearbox
+until you select R5. The bus version uses the original R5 ratios and five-stage
+retarder with each bus's native transmission sounds. It is a custom gameplay
+option, not a factory-fitment claim. In-game selection/driving needs testing.
+
+Australian Trilex choices REQUIRE Overfloater's separate Trilex rims mod to be
+installed and enabled. Only compatibility definitions are included here; the
+Trilex wheel models are not bundled. Standard dual wheels are self-contained.
+
+The truck speed limiter is 100 km/h in ETS2 and 80 mph in ATS. Enable Gameplay >
+Truck speed limiter to use it. Disable the old separate speed-limiter mods;
+another mod replacing def/game_data.sii can override this setting.
+The separate GT Eaton R5 and standard Dual Wheels packages are now redundant.
+Keep the separate Dual Wheels patch above this mod only if you also need its
+Josh lowbed/chassis overrides, which are not included in this bundle.
+Keep the external Trilex rims mod enabled when using Trilex parts.
+Packaging and model conversion were checked; in-game testing remains required.
 
 UPDATING, BACKUPS AND REMOVAL
 Setup replaces the matching .scs file in place, after making a verified backup

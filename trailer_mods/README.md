@@ -1,4 +1,49 @@
-# GT Multi-Trailer Combinations — ATS / ETS2 1.2.1
+# GT Multi-Trailer Combinations — ATS 1.3.0 / ETS2 1.3.1
+
+## R5 for ETS2 Coaches — 29 November 2026
+
+ETS2 1.3.1 adds selectable **GT Eaton RTLO 18Speed R5** transmissions for
+**MAN Lion's Coach, Scania Touring and Volvo 9700**. Requires the Coaches DLC.
+Choose the R5 in bus customization under Transmission. Existing buses keep
+their installed gearbox until you change it.
+
+The options reuse the bundled R5 ratios, gear names, 3.73 final drive and
+five-stage retarder, with each bus's native transmission sounds and stock icon.
+These are custom gameplay options, not factory-fitment claims. All existing
+truck gearboxes, wheels, trailer resources and speed limits are byte-preserved.
+ATS remains version 1.3.0.
+
+Build with `build_bus_r5.py` after the 1.3.0 bundle; verify with
+`verify_bus_r5.py`. The 1,041 checks cover package preservation, gearbox arrays,
+bus identifiers, native sound/icon dependencies and include resolution.
+Evidence is in `research/bus-r5-20261129/`. In-game selection and driving remain
+to be tested.
+
+## Wheels, Eaton R5 and speed limits — 29 November 2026
+
+Both packages now include standard Dual Wheels 4.1-test parts, the matching
+game's GT Eaton R5 1.0 definitions, and truck speed limits of **100 km/h in ETS2**
+and **80 mph in ATS**. Enable the game's Truck speed limiter setting to use them.
+Select wheel parts in trailer Customize and the transmission in truck Customize.
+Addon truck options require the corresponding truck mods.
+
+**Australian Trilex choices still require Overfloater's separate Trilex rims mod
+to be installed and enabled.** Only compatibility definitions are included;
+external Trilex models are not redistributed. Standard dual wheels are self-contained.
+
+Disable previous separate speed-limiter mods. Other mods overriding
+`def/game_data.sii` can override this limit. The separate GT Eaton R5 and standard
+Dual Wheels packages are redundant, except that the original Dual Wheels patch
+may still be needed above this mod for its Josh lowbed/chassis overrides.
+Those five chassis overrides are deliberately excluded from this bundle.
+Existing trailer resources, defaults, dealer cards, mod names and filenames
+are preserved. Wheel and transmission part IDs are preserved for existing saves.
+
+`build_driving_bundle.py` stages the packages from hash-pinned local inputs.
+`verify_driving_bundle.py` passed 1,913 checks, including byte preservation,
+gear definitions, speed limits, external dependency checks and reopening all
+seven standard wheel models in each game's assets. Evidence is under
+`research/bundled-extras-20261129/`. In-game appearance and driving remain untested.
 
 ## Selection repair — 1.2.1, 28 November 2026
 

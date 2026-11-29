@@ -5,12 +5,12 @@ A Windows dispatch app for single-player **American Truck Simulator** and
 trailer combination, split the original cargo across deliveries, and keep an
 exportable job history.
 
-**[Download SplitHaul 0.3.9 for Windows](https://github.com/johnkym1/splithaul/releases/download/v0.3.9/SplitHaul-Setup-0.3.9-win64.exe)**
+**[Download SplitHaul 0.3.14 for Windows](https://github.com/johnkym1/splithaul/releases/download/v0.3.14/SplitHaul-Setup-0.3.14-win64.exe)**
 
-[Release notes and SHA-256 checksum](https://github.com/johnkym1/splithaul/releases/tag/v0.3.9)
+[Release notes and SHA-256 checksum](https://github.com/johnkym1/splithaul/releases/tag/v0.3.14)
 
 This is an unsigned test pre-release. Setup bundles the app, both game plugins,
-ATS and ETS2 trailer mods 1.2.1. The green **Code** button
+ATS mod **1.3.0** and ETS2 mod **1.3.1**. The green **Code** button
 downloads source code; use the installer link to install the app.
 
 ## Watch the tutorial
@@ -20,6 +20,25 @@ See what SplitHaul does and how to get started in ATS and ETS2.
 [![Watch the SplitHaul tutorial on YouTube](https://i.ytimg.com/vi/jhU2Sac1kc8/hqdefault.jpg)](https://www.youtube.com/watch?v=jhU2Sac1kc8)
 
 **[Watch the full tutorial on YouTube](https://www.youtube.com/watch?v=jhU2Sac1kc8)**
+
+## New in 0.3.14
+
+Multi-drop setup guides you through pickup, final delivery and intermediate
+stops in order. Round trips explain unavailable return-company choices without
+locking the form. Dispatch errors display **ATTENTION REQUIRED** in red, with
+a brief pulse followed by a steady red outline.
+
+Both mods now include standard dual wheels and GT Eaton R5 transmissions.
+ETS2 also offers R5 gearboxes for **MAN Lion's Coach, Scania Touring and Volvo
+9700** (Coaches DLC required); choose the R5 under Transmission in bus customization.
+Truck speed limiters are **100 km/h in ETS2** and **80 mph in ATS** when the game's
+Truck speed limiter setting is enabled. Disable old separate speed-limiter mods.
+
+**Australian Trilex choices still require Overfloater's separate Trilex rims
+mod installed and enabled.** Only compatibility definitions are included.
+See the [trailer mod guide](installer/TrailerMods.txt) for installation and
+duplicate-mod guidance. New wheels, bus gearbox selection/driving and speed
+limits still need in-game confirmation.
 
 ## Upgrading from Dispatch Companion
 
