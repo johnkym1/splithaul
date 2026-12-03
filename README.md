@@ -38,9 +38,8 @@ This is an Alpha release; integrated driving validation remains pending.
 
 ## Physics options (introduced in 0.3.23)
 
-Options has separate **ATS Elisium physics (next launch)** and **ETS2 Elisium
-physics (next launch)** checkboxes. Close the relevant game before changing
-one. Each enables that game's full Elisium definition by FABRICA MODELORVM
+Options has separate checkboxes  ATS ETS. Close the relevant game before changing
+one. Each enables that game's full Physics ability to be real truck like 
 with fixed gameplay settings and no sliders. Both start off.
 
 The shared preset uses truck stability 30%, suspension stiffness 10% and cabin
@@ -80,20 +79,6 @@ mod installed and enabled.** Only compatibility definitions are included.
 See the [trailer mod guide](installer/TrailerMods.txt) for installation and
 duplicate-mod guidance. New wheels, bus gearbox selection/driving and speed
 limits still need in-game confirmation.
-
-## Upgrading from Dispatch Companion
-
-Dispatch Companion is now **SplitHaul by grumpyman**. Download the new installer
-once: the old app's update checker cannot follow the renamed repository. Close
-the app and both games, then run Setup. Existing installations upgrade in place
-using the same installer identity, with the old executable backed up and the
-shortcuts renamed. Profiles, settings and history are reused. Open SplitHaul
-once to register its executable for Shift+F9 in both games.
-
-New installations use a SplitHaul data directory. Existing installations keep
-using their established data directory, including one named DispatchCompanion,
-so there are no competing copies of history. The 0.3.24 installer migrates the
-renamed pack references while preserving purchased vehicle definitions.
 
 ## Start driving
 
@@ -150,9 +135,7 @@ unlock its cities. Mod-map cities are not imported automatically.
 
 ## Trailer mods and saved data
 
-The optional archives are `GT_Tanker_Combinations_ATS.scs` and
-`GT_Tanker_Combinations_ETS2.scs`. Keep the existing **GT Multi-Trailer
-Combinations - ATS/ETS2** Mod Manager entries enabled rather than adding duplicates.
+**ATS/ETS2** Mod Manager entries enabled rather than adding duplicates.
 Both mods include Australian-style doubles, triples and quads through the normal
 **Customize > Chain type** menu, where supported by the trailer family.
 Freezers, curtainsiders, tippers, livestock, logging, flatbeds and compatible
