@@ -1,3 +1,5 @@
+SplitHaul 0.3.24 Alpha
+
 SPLITHAUL by grumpyman
 
 This is a test installer for the Windows 64-bit development build.

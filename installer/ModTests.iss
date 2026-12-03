@@ -33,8 +33,8 @@ begin
   Check(ValidateModHome('ATS', Home) <> '', 'A non-game folder was accepted');
   SaveStringToFile(Home + '\config.cfg', 'config fixture', False);
   Check(ValidateModHome('ATS', Home) = '', 'A custom game home was rejected');
-  Source := ExpandConstant('{app}\fixtures\GT_Tanker_Combinations_ATS.scs');
-  Target := Home + '\mod\GT_Tanker_Combinations_ATS.scs';
+  Source := ExpandConstant('{app}\fixtures\GT_ATS_Mods_Pack.scs');
+  Target := Home + '\mod\GT_ATS_Mods_Pack.scs';
   Other := Home + '\mod\another-mod.scs';
   SaveStringToFile(Other, 'untouched other mod', False);
   OtherHash := GetSHA256OfFile(Other);
@@ -47,13 +47,13 @@ begin
   Check(not DirExists(Home + '\mod-backups'), 'Unchanged install created duplicate backup');
   SaveStringToFile(Source, 'version two fixture', False);
   InstallTrailerMod('ATS', Source, Home);
-  Backup := Home + '\mod-backups\DispatchCompanion\GT_Tanker_Combinations_ATS.scs.' + FirstHash + '.bak';
+  Backup := Home + '\mod-backups\DispatchCompanion\GT_ATS_Mods_Pack.scs.' + FirstHash + '.bak';
   Check(GetSHA256OfFile(Backup) = FirstHash, 'Update lost the previous mod');
   Check(GetSHA256OfFile(Target) = GetSHA256OfFile(Source), 'Mod update failed');
   Check(GetSHA256OfFile(Other) = OtherHash, 'Another mod was changed');
   Check(not FileExists(Target + '.grumpyman-update.tmp'), 'Staging file was left behind');
   OriginalHash := GetSHA256OfFile(Target);
-  Backup := Home + '\mod-backups\DispatchCompanion\GT_Tanker_Combinations_ATS.scs.' + OriginalHash + '.bak';
+  Backup := Home + '\mod-backups\DispatchCompanion\GT_ATS_Mods_Pack.scs.' + OriginalHash + '.bak';
   SaveStringToFile(Backup, 'corrupted existing backup', False);
   SaveStringToFile(Source, 'version three fixture', False);
   Failed := False;

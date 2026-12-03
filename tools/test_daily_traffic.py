@@ -14,7 +14,7 @@ from traffic_test_support import run_helper
 ROOT=Path(__file__).resolve().parents[1]
 RUN=ROOT/'research'/('daily-traffic-tests-'+uuid.uuid4().hex)
 HELPER=ROOT/'tools/HeavyCargoTraffic.ps1'
-SOURCE=ROOT/'trailer_mods/GT_Tanker_Combinations_ETS2.scs'
+SOURCE=ROOT/'trailer_mods/GT_ETS_Mods_Pack.scs'
 spec=importlib.util.spec_from_file_location('bundle',ROOT/'trailer_mods/bundle_daily_traffic.py')
 bundle=importlib.util.module_from_spec(spec);spec.loader.exec_module(bundle)
 

@@ -1,4 +1,4 @@
-GT MULTI-TRAILER COMBINATIONS - Made by Grumpyman
+GT ATS MODS PACK / GT ETS MODS PACK - Made by Grumpyman
 
 C15 ACERT 625 ENGINE CONVERSIONS (MOD VERSION 1.4.0)
 Select GT C15 ACERT 625 - Engine Conversion under truck customization > Engine.
@@ -11,9 +11,9 @@ are supplied. Optional conversion, not a factory-fitment claim for every truck.
 Existing vehicles keep their fitted engines until you select the new option.
 In-game purchase, sounds, shifting and driving still require verification.
 
-Included with SplitHaul 0.3.15:
-  ATS mod 1.4.0 - GT Multi-Trailer Combinations - ATS
-  ETS2 mod 1.4.0 - GT Multi-Trailer Combinations - ETS2
+Included with SplitHaul 0.3.24 Alpha:
+  ATS mod 1.7.1 - GT ATS Mods Pack
+  ETS2 mod 1.7.1 - GT ETS Mods Pack
 Both mods include the SplitHaul tanker artwork and a plain-text website address:
 https://github.com/johnkym1/splithaul
 These packages target game version 1.62. DLC-specific trailers require their
@@ -26,16 +26,18 @@ INSTALL AND ENABLE
    each game's data folder containing config.cfg, normally under Documents.
    If using OneDrive or -homedir, select the actual game data folder.
 3. Start the game. Before loading a profile, open that profile's Mod Manager.
-   Enable GT Multi-Trailer Combinations - ATS or - ETS2, then confirm changes.
+   Enable GT ATS Mods Pack or GT ETS Mods Pack, then confirm changes.
    If the same mod is already active, leave it enabled. Do not add another copy.
 4. Use the trailer dealer and Customize menus to buy the combination, attach
    it in-game, then use SplitHaul with that owned combination.
 
-The Mod Manager names and filenames stay the same across updates:
-  GT_Tanker_Combinations_ATS.scs
-  GT_Tanker_Combinations_ETS2.scs
-Only the version changes. These older filenames now also cover normal trailers.
-Setup never enables mods in profiles or edits saves for you.
+The Mod Manager names and filenames change in 0.3.24 Alpha:
+  GT_ATS_Mods_Pack.scs
+  GT_ETS_Mods_Pack.scs
+Setup migrates existing references from the old GT_Tanker_Combinations filenames
+without changing mod order. It updates profile.sii and save info.sii dependency
+metadata, with backups; owned vehicles and game.sii are unchanged. New profiles
+still need you to enable the pack in Mod Manager.
 
 TRAILER CHOICES
 Use the normal trailer family's Customize options for existing doubles and
@@ -193,3 +195,15 @@ author's separate recommendations. Driving validation is still required.
 Physics credits and links are preserved inside both packages:
 ATS: https://steamcommunity.com/sharedfiles/filedetails/?id=3133108536
 ETS2: https://steamcommunity.com/sharedfiles/filedetails/?id=3129467522
+
+0.3.24 Alpha: renamed GT ATS Mods Pack / GT ETS Mods Pack (1.7.1)
+Use the SplitHaul installer to upgrade while both games are closed. It backs
+up the old pack, profile mod lists and save dependency metadata, preserves
+mod order and optional feature choices, and retires the old filename.
+Truck/trailer definitions and game.sii are unchanged. If both filenames are
+already installed, move the manually added new pack outside mod first, then
+run the installer to preserve the previous pack's settings.
+Standalone users: replace the old pack and enable the renamed pack at the
+same Mod Manager priority before loading a save; the installer handles this
+migration automatically. Do not leave both full packs active.
+Alpha: automated upgrade tests pass; in-game driving validation is pending.

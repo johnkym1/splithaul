@@ -177,7 +177,11 @@ def main():
     request_path=Path(args.request); request=json.loads(request_path.read_text(encoding='utf-8-sig'))
     output=Path(request['output'])
     try:
-        database=build(request); response={'ok':True,'database':database}
+        if request.get('action') == 'prepare_mod_pack_rename':
+            from mod_pack_migration import prepare
+            response={'ok':True, **prepare(request, read_sii)}
+        else:
+            database=build(request); response={'ok':True,'database':database}
     except Exception as e:
         response={'ok':False,'error':str(e)}
     temporary=output.with_suffix('.partial');temporary.write_text(json.dumps(response,ensure_ascii=False),encoding='utf-8');os.replace(temporary,output)

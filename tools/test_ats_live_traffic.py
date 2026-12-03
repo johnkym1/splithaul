@@ -14,17 +14,17 @@ def main():
     RUN.mkdir()
     for game in ['ATS','ETS2']:
         home=RUN/game;(home/'mod').mkdir(parents=True);(home/'config.cfg').write_text('Do not change')
-        source=ROOT/f'trailer_mods/GT_Tanker_Combinations_{game}.scs'
+        source=ROOT/f'trailer_mods/GT_{"ETS" if game == "ETS2" else "ATS"}_Mods_Pack.scs'
         call('Install',game,'-Source',source)
     call('Traffic','ETS2','-Traffic','Medium')
     ets_pref=RUN/'local/MSDCLiveDispatchETS2/traffic_setting.json';ets_before=sha(ets_pref)
-    target=RUN/'ATS/mod/GT_Tanker_Combinations_ATS.scs';before=sha(target)
+    target=RUN/'ATS/mod/GT_ATS_Mods_Pack.scs';before=sha(target)
     for level in ['Off','Light','Medium','Heavy']:
         result=call('Traffic','ATS','-Traffic',level)
         assert result['traffic_live'] and result['traffic_level']==level
         assert sha(target)==before and sha(ets_pref)==ets_before
         assert call('Inspect','ATS')['traffic_level']==level
-        call('Set','ATS','-State','On');call('Install','ATS','-Source',ROOT/'trailer_mods/GT_Tanker_Combinations_ATS.scs')
+        call('Set','ATS','-State','On');call('Install','ATS','-Source',ROOT/'trailer_mods/GT_ATS_Mods_Pack.scs')
         assert call('Inspect','ATS')['traffic_level']==level
         call('Set','ATS','-State','Off');before=sha(target)
     # Real named sleeper exercises the guard without involving a real game.

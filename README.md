@@ -5,12 +5,12 @@ A Windows dispatch app for single-player **American Truck Simulator** and
 trailer combination, split the original cargo across deliveries, and keep an
 exportable job history.
 
-**[Download SplitHaul 0.3.23 for Windows](https://github.com/johnkym1/splithaul/releases/download/v0.3.23/SplitHaul-Setup-0.3.23-win64.exe)**
+**[Download SplitHaul 0.3.24 Alpha for Windows](https://github.com/johnkym1/splithaul/releases/download/v0.3.24/SplitHaul-Setup-0.3.24-win64.exe)**
 
-[Release notes and SHA-256 checksum](https://github.com/johnkym1/splithaul/releases/tag/v0.3.23)
+[Release notes and SHA-256 checksum](https://github.com/johnkym1/splithaul/releases/tag/v0.3.24)
 
-This is an unsigned test pre-release. Setup bundles the app, both game plugins,
-ATS mod **1.7.0** and ETS2 mod **1.7.0**. The green **Code** button
+This is an unsigned Alpha pre-release. Setup bundles the app, both game plugins,
+**GT ATS Mods Pack 1.7.1** and **GT ETS Mods Pack 1.7.1**. The green **Code** button
 downloads source code; use the installer link to install the app.
 
 ## Watch the tutorial
@@ -21,7 +21,22 @@ See what SplitHaul does and how to get started in ATS and ETS2.
 
 **[Watch the full tutorial on YouTube](https://www.youtube.com/watch?v=jhU2Sac1kc8)**
 
-## New in 0.3.23
+## New in 0.3.24 Alpha
+
+The packs are now **GT ATS Mods Pack** (`GT_ATS_Mods_Pack.scs`) and
+**GT ETS Mods Pack** (`GT_ETS_Mods_Pack.scs`). Gameplay definitions are unchanged
+from pack 1.7.0. Close both games and use the installer to upgrade: it backs up
+and migrates old pack references in `profile.sii` and save `info.sii`, keeps
+mod priority and optional physics/traffic choices, and retires the old filename.
+Owned vehicles and `game.sii` are unchanged. If both filenames were manually
+installed, move the new copy outside `mod` before running Setup so the old
+pack's choices can be migrated. Standalone users must replace the old pack
+and enable the new name at the same priority before loading a save.
+
+Automated migration, rollback and encrypted-profile-copy checks passed.
+This is an Alpha release; integrated driving validation remains pending.
+
+## Physics options (introduced in 0.3.23)
 
 Options has separate **ATS Elisium physics (next launch)** and **ETS2 Elisium
 physics (next launch)** checkboxes. Close the relevant game before changing
@@ -77,8 +92,8 @@ once to register its executable for Shift+F9 in both games.
 
 New installations use a SplitHaul data directory. Existing installations keep
 using their established data directory, including one named DispatchCompanion,
-so there are no competing copies of history. The existing GT trailer mod
-filenames and Mod Manager names stay compatible with purchased trailers.
+so there are no competing copies of history. The 0.3.24 installer migrates the
+renamed pack references while preserving purchased vehicle definitions.
 
 ## Start driving
 

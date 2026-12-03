@@ -8,6 +8,7 @@ AppId={{04C09966-B3D8-4D9E-BB7B-2759517FDC82}
 #endif
 AppName=SplitHaul by grumpyman
 AppVersion={#AppVersion}
+AppVerName=SplitHaul by grumpyman {#AppVersion} Alpha
 AppPublisher=grumpyman
 AppPublisherURL=https://github.com/johnkym1
 AppSupportURL=https://github.com/johnkym1/splithaul
@@ -37,8 +38,8 @@ UsePreviousGroup=no
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 Name: "atsplugin"; Description: "Install GT_Telemetry.dll for American Truck Simulator"
 Name: "etsplugin"; Description: "Install GT_Telemetry.dll for Euro Truck Simulator 2"
-Name: "atsmod"; Description: "Install GT multi-trailer mod for ATS (doubles, triples and quads)"
-Name: "etsmod"; Description: "Install GT multi-trailer mod for ETS2 (doubles, triples and quads)"
+Name: "atsmod"; Description: "Install GT ATS Mods Pack (trailers, engines, traffic and optional physics)"
+Name: "etsmod"; Description: "Install GT ETS Mods Pack (trailers, engines, traffic and optional physics)"
 
 [Files]
 Source: "build\payload\SplitHaul.exe"; DestDir: "{app}"; Flags: ignoreversion; BeforeInstall: BackupApplication
@@ -235,8 +236,8 @@ begin
     end;
     if WizardIsTaskSelected('atsplugin') then InstallPlugin('ATS', ExpandConstant('{app}\plugins\ats\GT_Telemetry.dll'), GameFolders.Values[0]);
     if WizardIsTaskSelected('etsplugin') then InstallPlugin('ETS2', ExpandConstant('{app}\plugins\ets2\GT_Telemetry.dll'), GameFolders.Values[1]);
-    if WizardIsTaskSelected('atsmod') then InstallTrailerMod('ATS', ExpandConstant('{app}\mods\GT_Tanker_Combinations_ATS.scs'), ModFolders.Values[0]);
-    if WizardIsTaskSelected('etsmod') then InstallTrailerMod('ETS2', ExpandConstant('{app}\mods\GT_Tanker_Combinations_ETS2.scs'), ModFolders.Values[1]);
+    if WizardIsTaskSelected('atsmod') then InstallTrailerMod('ATS', ExpandConstant('{app}\mods\GT_ATS_Mods_Pack.scs'), ModFolders.Values[0]);
+    if WizardIsTaskSelected('etsmod') then InstallTrailerMod('ETS2', ExpandConstant('{app}\mods\GT_ETS_Mods_Pack.scs'), ModFolders.Values[1]);
   end;
 end;
 

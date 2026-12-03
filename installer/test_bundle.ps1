@@ -34,7 +34,7 @@ $app=Join-Path $run 'app'
 $ats=Join-Path $run 'ATS data'
 $ets=Join-Path $run 'ETS2 data'
 $payload=Join-Path $PSScriptRoot 'build\payload'
-$names=@('GT_Tanker_Combinations_ATS.scs','GT_Tanker_Combinations_ETS2.scs')
+$names=@('GT_ATS_Mods_Pack.scs','GT_ETS_Mods_Pack.scs')
 $homes=@($ats,$ets)
 $before=@{}
 for($i=0;$i -lt 2;$i++){
@@ -90,8 +90,8 @@ for($i=0;$i -lt 2;$i++){
 # Neither plugin nor mod installation is forced on an app-only installation.
 $appOnly=Join-Path $run 'app-only'
 RunSetup $setup @('/CURRENTUSER','/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/NOICONS','/TASKS=',('/DIR="'+$appOnly+'"'),('/ATSHOME="'+$run+'\not-a-game"'),('/ETSHOME="'+$run+'\not-a-game"'),('/LOG="'+$run+'\app-only.log"'))
-Check (Test-Path -LiteralPath (Join-Path $appOnly 'mods\GT_Tanker_Combinations_ATS.scs')) 'App-only install did not retain the optional ATS archive'
-Check (Test-Path -LiteralPath (Join-Path $appOnly 'mods\GT_Tanker_Combinations_ETS2.scs')) 'App-only install did not retain the optional ETS2 archive'
+Check (Test-Path -LiteralPath (Join-Path $appOnly 'mods\GT_ATS_Mods_Pack.scs')) 'App-only install did not retain the optional ATS archive'
+Check (Test-Path -LiteralPath (Join-Path $appOnly 'mods\GT_ETS_Mods_Pack.scs')) 'App-only install did not retain the optional ETS2 archive'
 Check (!(Test-Path -LiteralPath (Join-Path $run 'not-a-game'))) 'Unchecked mod tasks wrote game files'
 RunSetup (Join-Path $appOnly 'unins000.exe') @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
 $manifest=Get-Content -LiteralPath (Join-Path $payload 'package-manifest.json') -Raw | ConvertFrom-Json

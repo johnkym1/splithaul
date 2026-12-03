@@ -1,10 +1,10 @@
 #pragma once
 
 // Keep the Options page and Windows executable metadata on the same version.
-#define DISPATCH_VERSION_NUMERIC 0,3,23,0
-#define DISPATCH_VERSION_TEXT "0.3.23"
-#define DISPATCH_VERSION_WIDE L"0.3.23"
-#define DISPATCH_RELEASE_DATE_WIDE L"2 December 2026"
+#define DISPATCH_VERSION_NUMERIC 0,3,24,0
+#define DISPATCH_VERSION_TEXT "0.3.24"
+#define DISPATCH_VERSION_WIDE L"0.3.24"
+#define DISPATCH_RELEASE_DATE_WIDE L"3 December 2026"
 #define DISPATCH_AUTHOR_TEXT "grumpyman"
 #define DISPATCH_AUTHOR_WIDE L"grumpyman"
 

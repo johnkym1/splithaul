@@ -286,7 +286,7 @@ static LRESULT CALLBACK procedure(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             optionsHelp=control(L"STATIC",L"Physics needs a restart; disable other physics mods.",SS_LEFT,0);
             aboutHeading=control(L"STATIC",L"About SplitHaul",SS_LEFT,0);
             aboutText=control(L"STATIC",
-                SPLITHAUL_BRAND_WIDE L" · Version " DISPATCH_VERSION_WIDE L" (development)\n"
+                SPLITHAUL_BRAND_WIDE L" · Version " DISPATCH_VERSION_WIDE L" Alpha\n"
                 L"Updated " DISPATCH_RELEASE_DATE_WIDE L"\n"
                 L"GitHub: johnkym1 · Created November 2026\n"
                 L"Plan compatible loads and dispatch single, dual or multi-drop jobs in ATS and ETS2. "

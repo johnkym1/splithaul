@@ -56,3 +56,6 @@ __pycache__/
 !/tools/vendor/
 /tools/vendor/*
 !/tools/vendor/sii-decrypt/
+
+!/tools/mod_pack_migration.py
+!/tools/test_mod_pack_migration.py

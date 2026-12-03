@@ -38,7 +38,7 @@ def main():
             (p/'save').mkdir();(p/'save/game.sii').write_bytes(b'NEVER TOUCH SAVE')
             for path in p.rglob('*'):
                 if path.is_file():original[path]=path.read_bytes()
-        source=ROOT/'trailer_mods'/f'GT_Tanker_Combinations_{game}.scs'
+        source=ROOT/'trailer_mods'/f'GT_{"ETS" if game == "ETS2" else "ATS"}_Mods_Pack.scs'
         target=home/'mod'/source.name
         call('Install',game,home,'-Source',source)
         assert digest(target)==digest(source)

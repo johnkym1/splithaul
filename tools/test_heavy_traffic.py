@@ -31,7 +31,7 @@ def main():
         home = RUN / game
         (home/'mod').mkdir(parents=True)
         (home/'config.cfg').write_text('fixture')
-        target = home/'mod'/f'GT_Tanker_Combinations_{game}.scs'
+        target = home/'mod'/f'GT_{"ETS" if game == "ETS2" else "ATS"}_Mods_Pack.scs'
         source = ROOT/'trailer_mods'/target.name
         state = call('Install', game, home, '-Source', source)
         assert not state['enabled'] and digest(target) == digest(source)

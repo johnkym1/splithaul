@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.24 - Alpha release, 3 December 2026
+
+- Rename both packs and standalone downloads to GT ATS Mods Pack and GT ETS
+  Mods Pack, version 1.7.1. Preserve every gameplay definition from 1.7.0.
+- Migrate old pack references in profile mod lists and save dependency metadata
+  with verified backups, unchanged mod order, conflict checks and rollback.
+- Preserve optional physics/traffic choices and physics restore values. Retire
+  the old installed filename after the upgrade succeeds.
+- Label the app, installer and release Alpha; retain the numeric updater tag.
+- Automated migration, encrypted-profile-copy and physics/traffic checks pass.
+  In-game driving validation remains pending.
+
 ## 0.3.23 — Optional Elisium physics, test pre-release, 3 December 2026
 
 - Add independent ATS and ETS2 next-launch Elisium physics checkboxes with

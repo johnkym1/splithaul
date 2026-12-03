@@ -10,9 +10,14 @@ param(
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$filename='GT_Tanker_Combinations_'+$Game+'.scs'
+$filename=if($Game -eq 'ETS2'){'GT_ETS_Mods_Pack.scs'}else{'GT_ATS_Mods_Pack.scs'}
 $homePath=[IO.Path]::GetFullPath($GameHome)
 $target=Join-Path $homePath ('mod\'+$filename)
+$previousPack=Join-Path $homePath ('mod\GT_Tanker_Combinations_'+$Game+'.scs')
+$previousPresent=Test-Path -LiteralPath $previousPack
+$installed=if(Test-Path -LiteralPath $target){$target}elseif($previousPresent){$previousPack}else{$target}
+# Existing installations remain controllable until their installer upgrade.
+if($Action -ne 'Install'){$target=$installed}
 $legacy=Join-Path $homePath ('mod\GT_Heavy_Cargo_Traffic_'+$Game+'.scs')
 $dailyLegacy=Join-Path $homePath 'mod\GT_Daily_Traffic_ETS2.scs'
 $gate='dlc_heavy_cargo/def/vehicle/traffic_storage_trailer_semi.gt_hc_'+$Game.ToLowerInvariant()+'.sii'
@@ -241,6 +246,30 @@ function StagePhysicsFile([string]$path,[string]$text){
     [IO.File]::WriteAllText($stage,$text,$utf8)
     return [pscustomobject]@{path=$path;stage=$stage;original=$hash;expected=(Hash $stage);backup='';changed=$false}
 }
+function PreparePackMigration($changes){
+    $reader=Join-Path $PSScriptRoot 'MapCatalogBuilder.exe'
+    if(!(Test-Path -LiteralPath $reader)){$reader=Join-Path $PSScriptRoot 'catalog-build\MapCatalogBuilder.exe'}
+    if(!(Test-Path -LiteralPath $reader)){throw 'The profile migration helper is missing. Reinstall SplitHaul.'}
+    $request=Join-Path ([IO.Path]::GetTempPath()) ('SplitHaul-rename-'+[guid]::NewGuid().ToString('N')+'.json')
+    $result=$request+'.result'
+    try{
+        [IO.File]::WriteAllText($request,(@{action='prepare_mod_pack_rename';game=$Game;game_home=$homePath;output=$result} | ConvertTo-Json),$utf8)
+        $null=& $reader $request
+        if(![IO.File]::Exists($result)){throw 'The profile migration helper did not return a result.'}
+        $plan=[IO.File]::ReadAllText($result) | ConvertFrom-Json
+        if(!$plan.ok){throw ('Pack upgrade stopped: '+$plan.error)}
+        foreach($file in $plan.files){
+            if($file.relative -cnotmatch '^(profiles|steam_profiles)/[a-fA-F0-9]+/(profile\.sii|save/[^/\\:]+/info\.sii)$' -or $file.relative.Contains('/../')){throw 'Invalid migration path.'}
+            $path=Join-Path $homePath $file.relative
+            if((Hash $path) -cne $file.original){throw 'A profile changed while preparing the pack upgrade.'}
+            $change=StagePhysicsFile $path $file.text
+            $changes.Add($change) | Out-Null
+            if($change.original -cne $file.original){throw 'A profile changed while staging the pack upgrade.'}
+        }
+    }finally{
+        foreach($path in @($request,$result,($request+'.partial'))){if([IO.File]::Exists($path)){[IO.File]::Delete($path)}}
+    }
+}
 function PreparePhysicsProfiles($meta,[bool]$on,$changes){
     $statePath=Join-Path $homePath 'mod-backups/DispatchCompanion/physics-state.json'
     $saved=@{}
@@ -299,6 +328,7 @@ function PreparePhysicsProfiles($meta,[bool]$on,$changes){
     $changes.Add((StagePhysicsFile $statePath $json)) | Out-Null
 }
 try {
+    if($previousPresent -and (Test-Path -LiteralPath (Join-Path $homePath ('mod\'+$filename)))){throw 'Both the old and renamed GT packs are installed. Move one outside the mod folder before continuing; no files were changed.'}
     if($Action -eq 'Inspect'){
         $meta=if(Test-Path -LiteralPath $target){Metadata $target}else{$null}
         $daily=if(Test-Path -LiteralPath $target){DailyMetadata $target}else{$null}
@@ -324,18 +354,18 @@ try {
     Closed
     if(!(Test-Path -LiteralPath (Join-Path $homePath 'config.cfg'))){throw 'Choose a game data folder containing config.cfg.'}
     $meta=$null
-    if(Test-Path -LiteralPath $target){
-        try{$meta=Metadata $target}catch{if($Action -ne 'Install'){throw}}
+    if(Test-Path -LiteralPath $installed){
+        try{$meta=Metadata $installed}catch{if($Action -ne 'Install' -or $previousPresent){throw}}
     }
     $hasLegacy=LegacyActive
     $daily=$null
-    if(Test-Path -LiteralPath $target){
-        try{$daily=DailyMetadata $target}catch{if($Action -ne 'Install'){throw}}
+    if(Test-Path -LiteralPath $installed){
+        try{$daily=DailyMetadata $installed}catch{if($Action -ne 'Install' -or $previousPresent){throw}}
     }
     $hasDailyLegacy=DailyLegacyActive
     $physics=$null
-    if(Test-Path -LiteralPath $target){
-        try{$physics=PhysicsMetadata $target}catch{if($Action -ne 'Install' -or $meta){throw}}
+    if(Test-Path -LiteralPath $installed){
+        try{$physics=PhysicsMetadata $installed}catch{if($Action -ne 'Install' -or $meta -or $previousPresent){throw}}
     }
     $physicsOn=($physics -and $physics.enabled)
     $level=$null
@@ -369,8 +399,13 @@ try {
     $originalHash=if(Test-Path -LiteralPath $target){Hash $target}else{''}
     $oldBackup='';$legacyBackup='';$legacyChanged=$false;$mainChanged=$false
     $dailyBackup='';$dailyChanged=$false
+    $packBackup='';$packRemoved=$false
     $physicsChanges=New-Object 'Collections.Generic.List[object]'
     try{
+        if($Action -eq 'Install'){
+            PreparePackMigration $physicsChanges
+            if($previousPresent){$packBackup=Backup $previousPack}
+        }
         [IO.File]::Copy($inputPath,$stage,$false)
         Configure $stage $enabled
         if($level){ConfigureDaily $stage $level}
@@ -403,7 +438,7 @@ try {
         if($currentHash -ne $originalHash){throw 'The installed mod changed during this operation. Retry after the other update finishes.'}
         foreach($change in $physicsChanges){
             $current=if([IO.File]::Exists($change.path)){Hash $change.path}else{''}
-            if($current -ne $change.original){throw 'A profile changed while preparing physics. No physics changes were applied.'}
+            if($current -ne $change.original){throw 'A profile changed while preparing the mod update. No changes were applied.'}
         }
         if($hasLegacy){
             if((Hash $legacy) -ne (Hash $legacyBackup)){throw 'The standalone mod changed during this operation.'}
@@ -422,19 +457,25 @@ try {
             if($change.original -eq $change.expected){continue}
             Closed
             $current=if([IO.File]::Exists($change.path)){Hash $change.path}else{''}
-            if($current -ne $change.original){throw 'A profile changed during the physics transaction.'}
+            if($current -ne $change.original){throw 'A profile changed during the mod update.'}
             Replace $change.stage $change.path;$change.changed=$true
-            if((Hash $change.path) -ne $change.expected){throw 'Physics profile verification failed.'}
+            if((Hash $change.path) -ne $change.expected){throw 'Profile update verification failed.'}
         }
         if($level -and (DailyMetadata $target).schema -eq 2){
             $pref=TrafficPreference
             if(!$pref -or $pref.level -cne $level){$null=SaveTrafficPreference $level}
         }
+        if($packBackup){
+            Closed
+            if((Hash $previousPack) -cne (Hash $packBackup)){throw 'The old pack changed during the upgrade.'}
+            [IO.File]::Delete($previousPack);$packRemoved=$true
+        }
     }catch{
         foreach($change in $physicsChanges){
             if($change.changed){if($change.backup){[IO.File]::Copy($change.backup,$change.path,$true)}else{[IO.File]::Delete($change.path)}}
         }
-        # Restore only this transaction's files. Physics includes four config values, never saves.
+        # Restore only this transaction's files, including renamed mod references.
+        if($packRemoved){[IO.File]::Copy($packBackup,$previousPack,$true)}
         if($mainChanged){if($oldBackup){[IO.File]::Copy($oldBackup,$target,$true)}else{[IO.File]::Delete($target)}}
         if($legacyChanged){[IO.File]::Copy($legacyBackup,$legacy,$true)}
         if($dailyChanged){[IO.File]::Copy($dailyBackup,$dailyLegacy,$true)}

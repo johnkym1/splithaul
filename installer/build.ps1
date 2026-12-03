@@ -1,4 +1,4 @@
-﻿param([switch]$SkipBuild,[string]$AppBuildDirectory='dispatch_cpp\build')
+param([switch]$SkipBuild,[string]$AppBuildDirectory='dispatch_cpp\build')
 $ErrorActionPreference='Stop'
 $projectRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $payload=Join-Path $PSScriptRoot 'build\payload'
@@ -39,7 +39,7 @@ try {
     New-Item -ItemType Directory -Path $payload -Force | Out-Null
     # Fail closed if an existing staging directory contains anything outside the
     # small, explicit payload. Never recursively copy the development workspace.
-    $allowed=@('HeavyCargoTraffic.ps1','SplitHaul.exe','MapCatalogBuilder.exe','installed-layout.json','catalogs\ats.json','catalogs\ets2.json','plugins\ats\GT_Telemetry.dll','plugins\ets2\GT_Telemetry.dll','notices\nlohmann-json-MIT.txt','notices\SCS-SDK-license.txt','notices\MapCatalog-licenses.txt','mods\GT_Tanker_Combinations_ATS.scs','mods\GT_Tanker_Combinations_ETS2.scs','package-manifest.json')
+    $allowed=@('HeavyCargoTraffic.ps1','SplitHaul.exe','MapCatalogBuilder.exe','installed-layout.json','catalogs\ats.json','catalogs\ets2.json','plugins\ats\GT_Telemetry.dll','plugins\ets2\GT_Telemetry.dll','notices\nlohmann-json-MIT.txt','notices\SCS-SDK-license.txt','notices\MapCatalog-licenses.txt','mods\GT_ATS_Mods_Pack.scs','mods\GT_ETS_Mods_Pack.scs','package-manifest.json')
     foreach($file in Get-ChildItem -LiteralPath $payload -Recurse -File){
         $relative=Get-PayloadRelativePath $file.FullName
         if($relative -notin $allowed){throw ('Unexpected file in release staging: '+$relative)}
@@ -73,7 +73,7 @@ try {
     $files=@(Get-ChildItem -LiteralPath $payload -Recurse -File | Where-Object {$_.Name -ne 'package-manifest.json'} | ForEach-Object {
         [ordered]@{path=(Get-PayloadRelativePath $_.FullName).Replace('\','/');sha256=(Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant();bytes=$_.Length}
     })
-    [ordered]@{product='SplitHaul by grumpyman';version=$version;publisher='grumpyman';edition='development test installer';supported_game_sha256=[ordered]@{ats=$atsHashes;ets2=$etsHashes};trailer_mods=$trailerMods;files=$files;contains_personal_profiles_or_history=$false} | ConvertTo-Json -Depth 7 | Set-Content -LiteralPath (Join-Path $payload 'package-manifest.json') -Encoding utf8
+    [ordered]@{product='SplitHaul by grumpyman';version=$version;publisher='grumpyman';edition='Alpha release';supported_game_sha256=[ordered]@{ats=$atsHashes;ets2=$etsHashes};trailer_mods=$trailerMods;files=$files;contains_personal_profiles_or_history=$false} | ConvertTo-Json -Depth 7 | Set-Content -LiteralPath (Join-Path $payload 'package-manifest.json') -Encoding utf8
     # Convert the existing logo to icon format; no new artwork is generated.
     Add-Type -AssemblyName System.Drawing
     $logo=[Drawing.Image]::FromFile((Join-Path $projectRoot 'dispatch_cpp\assets\grumpyman.png'))
