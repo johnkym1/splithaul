@@ -135,8 +135,8 @@ unlock its cities. Mod-map cities are not imported automatically.
 
 ## Trailer mods and saved data
 
-**ATS/ETS2** Mod Manager entries enabled rather than adding duplicates.
-Both mods include Australian-style doubles, triples and quads through the normal
+**ATS/ETS2** "GT_ATS_Mods_Pack.scs" Mod Manager entries enabled rather than adding duplicates.
+mods include Australian-style doubles, triples and quads through the normal
 **Customize > Chain type** menu, where supported by the trailer family.
 Freezers, curtainsiders, tippers, livestock, logging, flatbeds and compatible
 tankers are included. Matching DLC remains required for branded trailers.
