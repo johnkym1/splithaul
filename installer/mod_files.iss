@@ -8,9 +8,19 @@ begin
 end;
 
 procedure InstallTrailerMod(Game, Source, GameHome: String);
-var Target, CurrentHash, Backup, BackupFolder: String;
+var Target, CurrentHash, Backup, BackupFolder, Helper, Arguments: String;
+    ExitCode: Integer;
 begin
   if ValidateModHome(Game, GameHome) <> '' then RaiseException(ValidateModHome(Game, GameHome));
+  Helper := ExpandConstant('{app}\HeavyCargoTraffic.ps1');
+  if FileExists(Helper) then begin
+    Arguments := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + Helper + '" -Action Install -Game ' + Game + ' -GameHome "' + GameHome + '" -Source "' + Source + '" -ResultPath "' + ExpandConstant('{app}\heavy-install-') + Game + '.json"';
+    if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Arguments, '', SW_HIDE, ewWaitUntilTerminated, ExitCode) then
+      RaiseException('Could not start the heavy-cargo mod installer.');
+    if ExitCode <> 0 then RaiseException('Could not install the ' + Game + ' mod. Close the game and check heavy-install-' + Game + '.json in the application folder.');
+    if not SetIniString('Games', Game, GameHome, ExpandConstant('{app}\game-homes.ini')) then RaiseException('Could not remember the game data folder.');
+    Exit;
+  end;
   Target := AddBackslash(GameHome) + 'mod\' + ExtractFileName(Source);
   if not ForceDirectories(ExtractFilePath(Target)) then RaiseException('Could not create the ' + Game + ' mod folder.');
   if FileExists(Target) then begin

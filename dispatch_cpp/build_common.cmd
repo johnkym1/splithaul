@@ -70,5 +70,9 @@ if errorlevel 1 exit /b 1
 cl %consoleFlags% dual_game_tests.cpp %buildOutput%\dispatch_core.obj %buildOutput%\ats_catalog.obj %buildOutput%\job_history.obj /Fo:%buildOutput%\dual_game_tests.obj /Fe:%buildOutput%\dual_game_tests.exe /link bcrypt.lib /INCREMENTAL:NO
 if errorlevel 1 exit /b 1
 %buildOutput%\dual_game_tests.exe "%~dp0.." "%~dp0%buildOutput%\dual-game-data"
+if errorlevel 1 exit /b 1
+cl %compilerFlags% profile_catalog_tests.cpp %buildOutput%\dispatch_core.obj %buildOutput%\ats_catalog.obj /Fo:%buildOutput%\profile_catalog_tests.obj /Fe:%buildOutput%\profile_catalog_tests.exe /link bcrypt.lib /INCREMENTAL:NO
+if errorlevel 1 exit /b 1
+%buildOutput%\profile_catalog_tests.exe
 exit /b %errorlevel%
 

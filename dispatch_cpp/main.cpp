@@ -18,6 +18,7 @@
 #include "profile_files.h"
 #include "profile_controls.h"
 #include "update_controls.h"
+#include "heavy_traffic_controls.h"
 #include "win_text.h"
 #include "../dispatch_shared/app_launcher.h"
 #include <algorithm>
@@ -72,9 +73,11 @@ static HWND historyButton=nullptr;
 static State etsMultiple,etsSingle;
 static HWND optionsButton=nullptr,modeLabel=nullptr,themeButton=nullptr,optionsHelp=nullptr;
 static HWND aboutHeading=nullptr,aboutText=nullptr,themeHeading=nullptr;
+static HWND rebuildCatalogButton=nullptr,catalogStatus=nullptr,catalogHeading=nullptr;
 static HWND donateButton=nullptr,donateHelp=nullptr;
 static std::unique_ptr<ProfileControls> profileControls;
 static std::unique_ptr<UpdateControls> updateControls;
+static std::unique_ptr<HeavyTrafficControls> heavyTraffic;
 static std::array<HWND,5> dispatchHeadings{};
 constexpr int SaveId=200,NewId=201,RefreshId=202,FirstId=203,FinalId=204;
 static void mode() {
@@ -83,13 +86,14 @@ static void mode() {
     for(size_t i=0;i<FieldCount;++i){ShowWindow(labels[i],planner&&(i<5||multiple)?SW_SHOW:SW_HIDE);ShowWindow(combos[i],planner&&(i<5||multiple)?SW_SHOW:SW_HIDE);}
     for(auto h:{hint,statusText,details,saveButton,newButton,refreshButton,finalButton})ShowWindow(h,planner?SW_SHOW:SW_HIDE);
     ShowWindow(firstButton,planner&&multiple?SW_SHOW:SW_HIDE);
-    for(auto h:{modeCombo,modeLabel,themeButton,themeHeading,optionsHelp,aboutHeading,aboutText,donateButton,donateHelp})ShowWindow(h,optionsPage?SW_SHOW:SW_HIDE);
+    for(auto h:{modeCombo,modeLabel,themeButton,themeHeading,optionsHelp,aboutHeading,aboutText,donateButton,donateHelp,rebuildCatalogButton,catalogStatus,catalogHeading})ShowWindow(h,optionsPage?SW_SHOW:SW_HIDE);
     SendMessageW(randomCheck,BM_SETCHECK,appOptions.random?BST_CHECKED:BST_UNCHECKED,0);
     ShowWindow(randomCheck,optionsPage&&(appOptions.mode==1||appOptions.mode==3)?SW_SHOW:SW_HIDE);
     SendMessageW(fullCapacityCheck,BM_SETCHECK,appOptions.fullCapacity?BST_CHECKED:BST_UNCHECKED,0);
     ShowWindow(fullCapacityCheck,optionsPage?SW_SHOW:SW_HIDE);
     if(profileControls)profileControls->show(optionsPage);
     if(updateControls)updateControls->show(optionsPage);
+    if(heavyTraffic)heavyTraffic->show(optionsPage);
     SetWindowTextW(optionsButton,optionsPage?L"Dispatch":L"Options");SetWindowTextW(historyButton,historyVisible?L"Dispatch":L"History");const auto sub=L"by grumpyman · "+std::wstring(historyVisible?L"History":optionsPage?L"Options":modeLabels[static_cast<size_t>(appOptions.mode)]);SetWindowTextW(subtitle,sub.c_str());
     if(livePanel){livePanel->setRandom(appOptions.random);livePanel->setFullCapacity(appOptions.fullCapacity);livePanel->show(liveMode&&!optionsPage&&!historyVisible);}
     if(historyPage)historyPage->show(historyVisible);
@@ -175,9 +179,11 @@ static void layout() {
     if(profileControls)profileControls->layout(width,dpi);
     position(themeHeading,44,252,(std::max)(330,width/2)-76,26);position(themeButton,44,292,220,36);
     if(updateControls)updateControls->layout(width,dpi);
-    position(aboutHeading,44,392,width-88,28);position(aboutText,44,432,width-88,150);
-    position(donateButton,44,594,172,36);position(donateHelp,232,594,width-276,44);
-    position(optionsHelp,44,662,width-88,138);
+    position(aboutHeading,44,392,width-88,28);position(aboutText,44,432,width-88,116);
+    position(donateButton,44,556,172,36);position(donateHelp,232,556,width-276,44);
+    position(catalogHeading,44,848,width-88,26);position(rebuildCatalogButton,44,890,280,36);position(catalogStatus,340,888,width-384,96);
+    position(optionsHelp,44,782,width-88,28);
+    if(heavyTraffic)heavyTraffic->layout(width,dpi);
     const DispatchLayout page(liveMode,multipleMode(appOptions.mode),height,appOptions.mode>=4);
     const int column=(width-64)/2;
     position(dispatchHeadings[0],44,112,width-88,26);position(dispatchHeadings[1],44,page.guidanceTop+12,width-88,26);
@@ -201,11 +207,11 @@ static void paintPageBoxes(HDC dc,int width,int height) {
     auto box=[&](int x,int y,int w,int h){RoundRect(dc,scale(x),scale(y),scale(x+w),scale(y+h),scale(12),scale(12));};
     box(width-260,8,236,58);
     if(optionsPage){
-        box(24,96,width-48,124);box(24,236,width-48,136);box(24,376,width-48,440);
+        box(24,96,width-48,124);box(24,236,width-48,136);box(24,376,width-48,440);box(24,832,width-48,168);
         const int divider=(std::max)(330,width/2)-20;
         MoveToEx(dc,scale(divider),scale(116),nullptr);LineTo(dc,scale(divider),scale(200));
         MoveToEx(dc,scale(divider),scale(256),nullptr);LineTo(dc,scale(divider),scale(340));
-        MoveToEx(dc,scale(44),scale(648),nullptr);LineTo(dc,scale(width-44),scale(648));
+        MoveToEx(dc,scale(44),scale(614),nullptr);LineTo(dc,scale(width-44),scale(614));
     }else{
         const DispatchLayout page(liveMode,multipleMode(appOptions.mode),height,appOptions.mode>=4);
         box(24,96,width-48,page.routeBottom-96);box(24,page.guidanceTop,width-48,page.guidanceHeight);box(24,page.actionsTop,width-48,page.actionsHeight);
@@ -238,6 +244,7 @@ static void fonts() {
     for(auto h:dispatchHeadings)SendMessageW(h,WM_SETFONT,reinterpret_cast<WPARAM>(nextSection),TRUE);
     if(profileControls)profileControls->headingFont(nextSection);
     if(updateControls)updateControls->headingFont(nextSection);
+    if(heavyTraffic)heavyTraffic->headingFont(nextSection);
     if(sectionFont)DeleteObject(sectionFont);sectionFont=nextSection;
     if(normalFont)DeleteObject(normalFont);if(titleFont)DeleteObject(titleFont);normalFont=next;titleFont=nextTitle;
 }
@@ -273,15 +280,17 @@ static LRESULT CALLBACK procedure(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             fullCapacityCheck=control(L"BUTTON",L"Full trailer loads",WS_TABSTOP|BS_AUTOCHECKBOX,308);
             themeButton=control(L"BUTTON",appOptions.dark?L"Dark theme: On":L"Dark theme: Off",WS_TABSTOP,302);
             themeHeading=control(L"STATIC",L"Appearance",SS_LEFT,0);
-            optionsHelp=control(L"STATIC",L"Full trailer loads fills new SplitHaul jobs to trailer weight/volume capacity, ignoring country road-weight limits. Existing deliveries keep their load.\n\nThe running game is selected automatically. Attach up to 3 cargo trailers in ATS or 2 in ETS2; dollies are excluded. Multi-drop supports 3-8 deliveries.",SS_LEFT,0);
+            rebuildCatalogButton=control(L"BUTTON",L"Rebuild cities, companies && cargo",WS_TABSTOP,309);
+            catalogHeading=control(L"STATIC",L"Map database",SS_LEFT,0);
+            catalogStatus=control(L"STATIC",L"Load a game profile to build its map database.",SS_LEFT,0);
+            optionsHelp=control(L"STATIC",L"Physics needs a restart; disable other physics mods.",SS_LEFT,0);
             aboutHeading=control(L"STATIC",L"About SplitHaul",SS_LEFT,0);
             aboutText=control(L"STATIC",
                 SPLITHAUL_BRAND_WIDE L" · Version " DISPATCH_VERSION_WIDE L" (development)\n"
                 L"Updated " DISPATCH_RELEASE_DATE_WIDE L"\n"
-                L"GitHub: johnkym1\n\n"
-                L"Created in November 2026 for single-player ATS and ETS2 drivers. "
-                L"SplitHaul helps you plan compatible loads, dispatch single, dual or multi-drop jobs, "
-                L"and keep an exportable delivery history.",SS_LEFT,0);
+                L"GitHub: johnkym1 · Created November 2026\n"
+                L"Plan compatible loads and dispatch single, dual or multi-drop jobs in ATS and ETS2. "
+                L"Track and export your delivery history.",SS_LEFT,0);
             donateButton=control(L"BUTTON",L"Donate here",WS_TABSTOP,304);
             EnableWindow(donateButton,appLinks::donationAvailable);
             donateHelp=control(L"STATIC",appLinks::donationAvailable
@@ -301,15 +310,18 @@ static LRESULT CALLBACK procedure(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             historyPage=std::make_unique<HistoryPage>(hwnd,instance,model->root,theme);
             profileControls=std::make_unique<ProfileControls>(hwnd,model->root,[]{return livePanel?livePanel->activeProfileData():fs::path();});
             updateControls=std::make_unique<UpdateControls>(hwnd);
+            heavyTraffic=std::make_unique<HeavyTrafficControls>(hwnd,model->root);
             livePanel->setTwoStop(multipleMode(appOptions.mode));livePanel->setMultiDrop(appOptions.mode>=4);
             fonts();theme.apply(hwnd,appOptions.dark);historyPage->applyTheme();render();mode();layout();SetTimer(hwnd,1,1000,nullptr);return 0;
         }
         case WM_COMMAND: {
             const int id=LOWORD(wp);
             if(profileControls&&profileControls->command(id,HIWORD(wp)))return 0;
+            if(heavyTraffic&&heavyTraffic->command(id,HIWORD(wp)))return 0;
             if(id==306&&HIWORD(wp)==BN_CLICKED){if(updateControls&&updateControls->start(livePanel&&livePanel->shouldWarnOnClose()))DestroyWindow(hwnd);return 0;}
             if(id==301&&HIWORD(wp)==BN_CLICKED){optionsPage=!optionsPage;historyVisible=false;mode();layout();return 0;}
             if(id==303&&HIWORD(wp)==BN_CLICKED){historyVisible=!historyVisible;optionsPage=false;mode();layout();return 0;}
+            if(id==309&&HIWORD(wp)==BN_CLICKED){livePanel->rebuildCatalog();return 0;}
             if(id==305&&HIWORD(wp)==BN_CLICKED){
                 auto next=appOptions;next.random=SendMessageW(randomCheck,BM_GETCHECK,0,0)==BST_CHECKED;
                 try{saveCurrentOptions(next);}catch(...){SendMessageW(randomCheck,BM_SETCHECK,appOptions.random?BST_CHECKED:BST_UNCHECKED,0);throw;}
@@ -353,10 +365,11 @@ static LRESULT CALLBACK procedure(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             return 0;
         }
         case WM_SIZE:layout();return 0;
-        case WM_TIMER:if(livePanel){const auto running=detectRunningGames();if(running!=lastRunningGames){lastRunningGames=running;selectRunningGame(running);}livePanel->tick();if(livePanel->connectedGameExited()&&!(updateControls&&updateControls->keepingOpen())){DestroyWindow(hwnd);return 0;}if(historyPage)historyPage->setProfile(livePanel->activeProfileData());}if(historyPage)historyPage->tick();if(optionsPage&&profileControls)profileControls->refresh();if(updateControls)updateControls->poll();return 0;
+        case WM_TIMER:if(heavyTraffic)heavyTraffic->poll();if(livePanel){text(catalogStatus,livePanel->catalogSummary());EnableWindow(rebuildCatalogButton,!livePanel->catalogBuilding());SetWindowTextW(rebuildCatalogButton,livePanel->catalogBuilding()?L"Building database…":L"Rebuild cities, companies && cargo");const auto running=detectRunningGames();if(running!=lastRunningGames){lastRunningGames=running;selectRunningGame(running);}livePanel->tick();if(livePanel->connectedGameExited()&&!(updateControls&&updateControls->keepingOpen())){DestroyWindow(hwnd);return 0;}if(historyPage)historyPage->setProfile(livePanel->activeProfileData());}if(historyPage)historyPage->tick();if(optionsPage&&profileControls)profileControls->refresh();if(updateControls)updateControls->poll();return 0;
         case WM_NOTIFY:{LRESULT result=0;if(historyPage&&historyPage->notify(reinterpret_cast<const NMHDR*>(lp),result))return result;break;}
         case HistoryPage::OpenMessage:historyVisible=true;optionsPage=false;mode();layout();return 0;
         case LivePanel::RestartReviewMessage:if(livePanel)livePanel->reviewRestart();return 0;
+        case LivePanel::CatalogPromptMessage:if(livePanel)livePanel->rebuildCatalog(true);return 0;
         case LivePanel::ProfileTitleMessage:{
             const auto caption=reinterpret_cast<const wchar_t*>(lp);const auto profile=reinterpret_cast<const std::string*>(wp);
             if(caption){SetWindowTextW(hwnd,caption);if(title)SetWindowTextW(title,SPLITHAUL_NAME_WIDE);}

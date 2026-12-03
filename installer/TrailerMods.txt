@@ -1,8 +1,19 @@
 GT MULTI-TRAILER COMBINATIONS - Made by Grumpyman
 
-Included with SplitHaul 0.3.14:
-  ATS mod 1.3.0 - GT Multi-Trailer Combinations - ATS
-  ETS2 mod 1.3.1 - GT Multi-Trailer Combinations - ETS2
+C15 ACERT 625 ENGINE CONVERSIONS (MOD VERSION 1.4.0)
+Select GT C15 ACERT 625 - Engine Conversion under truck customization > Engine.
+Available for 18 official ATS diesel truck models and 23 official ETS2 diesel
+truck models. Buses, electric trucks and third-party trucks are not included.
+Based on the 2007 Caterpillar C15 King of the Hill: 625 hp, 2779 Nm (2050 lb-ft),
+15.2 litres, 2100 rpm governed speed. The torque curve is an approximation of
+the published rating. Each truck retains native sounds; no C15 sound recordings
+are supplied. Optional conversion, not a factory-fitment claim for every truck.
+Existing vehicles keep their fitted engines until you select the new option.
+In-game purchase, sounds, shifting and driving still require verification.
+
+Included with SplitHaul 0.3.15:
+  ATS mod 1.4.0 - GT Multi-Trailer Combinations - ATS
+  ETS2 mod 1.4.0 - GT Multi-Trailer Combinations - ETS2
 Both mods include the SplitHaul tanker artwork and a plain-text website address:
 https://github.com/johnkym1/splithaul
 These packages target game version 1.62. DLC-specific trailers require their
@@ -110,3 +121,75 @@ SplitHaul is independent of SCS Software and is not endorsed by SCS.
 
 1.2.1 corrects cropped chain icons and ETS2 tanker accessory compatibility.
 Food-tanker configurations now provide matching front/rear tank-end defaults.
+
+
+HEAVY-CARGO TRAFFIC (OPTIONAL)
+In SplitHaul Options, use the separate ATS / ETS2 heavy-cargo traffic checkboxes.
+Close the relevant game first; changes take effect on its NEXT launch only.
+Each checkbox affects all profiles using that game's main GT mod.
+ATS: 12 loads. ETS2: 10 loads. Transformers excluded. Spawn weight: 0.2 per load.
+Heavy Cargo Pack is required only for the traffic feature; the other mod features
+remain available without it. Fresh installs default to off. Updates retain the
+embedded choice. Existing standalone prototypes are backed up and replaced by
+a harmless compatibility entry, so they cannot bypass the checkbox.
+
+ETS2 DAILY TRAFFIC
+Options > Traffic > ETS2 density: Off, Light, Medium, Heavy.
+Density changes while ETS2 is running through the updated GT Telemetry plugin.
+The first plugin upgrade needs one normal game restart. Load a profile using
+this main GT mod; SplitHaul displays Applied in game after native readback.
+Off sets AI traffic intensity to zero. Light uses 35%, Medium 65%, Heavy 100%
+of the accepted Heavy tune, retaining its daily time pattern. Intensity affects
+the game's overall traffic spawning and vehicle limit. The live engine control
+may affect additional traffic types; separate rail/tram preservation is not
+claimed for the live Off setting. Heavy definitions remain byte-for-byte the
+accepted 0.1.1-test tune. Default: Heavy.
+The saved intensity is shared across ETS2 profiles on this Windows account and
+is restored by GT Telemetry on subsequent launches. The main SCS stays unchanged
+when changing density. Separate heavy-cargo checkboxes still require a restart.
+The standalone GT Daily Traffic prototype is backed up and replaced by an empty
+compatibility entry. Other density mods must be disabled to avoid overrides.
+Updates retain the choice, including migration from the old four-file presets.
+The native bridge only supports the verified ETS2 executable; game updates need
+an updated plugin. Light/Medium/Off road appearance and local-time alignment
+still require driving tests. Heavy was previously accepted by the user.
+
+ATS DAILY TRAFFIC (SplitHaul 0.3.22)
+ATS density has its own Off, Light, Medium and Heavy control in Options.
+Live intensities are 0%, 35%, 65%, 100%, independent of the ETS2 choice.
+The daily schedule uses ATS native traffic definitions: 19 common road classes
+adapted from the accepted ETS2 curves. All ATS-specific rules and vehicle/lane
+tags are retained. Initial ATS Heavy road appearance needs a driving test.
+ATS live support is pinned to the verified 1.62.2.2 executable. Older supported
+ATS dispatch builds do not enable live traffic until their bridge is verified.
+The first plugin install needs a normal game restart; subsequent intensity
+changes apply live and show Applied in game after native readback.
+App-only upgrades preserve profile databases. A changed active map, mod version
+or file, game build or DLC invalidates the cached catalogue and may ask for a
+rebuild. Traffic intensity changes themselves do not rewrite the main mod and
+therefore do not require a database rebuild. This release leaves ETS2's main
+mod at 1.6.1 unchanged; ATS's main mod is now 1.6.0.
+
+OPTIONAL ELISIUM PHYSICS (SplitHaul 0.3.23; both main mods 1.7.0)
+Options has separate ATS and ETS2 Elisium physics (next launch) checkboxes.
+Close the relevant game first. Each checkbox adds that game's full original
+Elisium physics definition by FABRICA MODELORVM, and sets the four gameplay
+values automatically for existing local and Steam profiles. No sliders.
+Both presets start OFF. Enable the main GT mod in each profile and disable
+other physics mods, including the standalone Elisium Workshop entry, so the
+checkbox controls the result. Turning it off removes our physics override.
+Turning it off also restores previous gameplay values, while retaining values
+you manually changed afterwards. Saves, jobs, trucks and trailers are not edited.
+Backups and restore state are under the game's mod-backups/DispatchCompanion.
+Updates retain each game's checkbox and original settings. If you create a new
+profile later, close the game and toggle the preset off/on to include it.
+Fixed values for both: truck stability 30%, suspension stiffness 10%, cabin
+stiffness 50%; braking retains the AI Testing strength (g_brake_intensity
+0.415244). This is the tested braking value, not a claim that the current game
+displays 40%: its braking scale differs from the older recommendation.
+The ATS and ETS2 physics definitions differ; each game receives its own version.
+These gameplay choices follow the requested shared preset, rather than the ATS
+author's separate recommendations. Driving validation is still required.
+Physics credits and links are preserved inside both packages:
+ATS: https://steamcommunity.com/sharedfiles/filedetails/?id=3133108536
+ETS2: https://steamcommunity.com/sharedfiles/filedetails/?id=3129467522

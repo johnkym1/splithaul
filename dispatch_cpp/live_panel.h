@@ -13,7 +13,12 @@ public:
     static constexpr int StatusTextId=416,StatusHeadingId=417;
     static constexpr UINT RestartReviewMessage=WM_APP+74;
     static constexpr UINT ProfileTitleMessage=WM_APP+89;
+    static constexpr UINT CatalogPromptMessage=WM_APP+90;
     LivePanel(HWND parent,HINSTANCE instance,const std::filesystem::path& project);
+    ~LivePanel();
+    void rebuildCatalog(bool automatic=false);
+    std::string catalogSummary() const {return catalogMessage;}
+    bool catalogBuilding() const {return catalogProcess!=nullptr;}
     void show(bool visible);
     void selectGame(bool ets);
     void layout(int width,int height,UINT dpi);
@@ -64,6 +69,15 @@ private:
     live::Json status=live::Json::object(),result=live::Json::object(),plan=live::Json::object(),observedGame=live::Json::object();
     std::string lastId,lastSession,body,signature,catalogError,sendError,offlineReason,formClearedId,historyError,historyReceipt,reviewedSession;
     std::string displayedProfile;
+    live::Json catalogContext=live::Json::object(),buildingContext=live::Json::object();
+    std::string promptedCatalog,catalogMessage="Load a game profile to build its city, company and cargo database.";
+    std::filesystem::path catalogResult,catalogRequest,buildingProfile;
+    HANDLE catalogProcess=nullptr;
+    uint64_t lastCatalogCheck=0,catalogBuildStarted=0;
+    bool catalogPromptOpen=false;
+    live::Json currentCatalogContext(const std::string& log) const;
+    void updateCatalog(const std::string& log,bool force=false);
+    void pollCatalogBuild();
     std::string pendingCancelId,followCancelId,cancelMessage;
     std::wstring cancelTooltipText;
     uint64_t submitted=0,observedGameCreated=0;

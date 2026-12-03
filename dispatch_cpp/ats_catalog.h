@@ -7,10 +7,13 @@
 
 namespace ats {
 struct Choice {std::string id,label;};
+void sortChoices(std::vector<Choice>& choices);
 struct Cargo {std::string label;std::set<std::string> bodies;double unitKg=0,unitM3=0;};
 class Catalog {
 public:
     explicit Catalog(const std::filesystem::path& project);
+    struct FromSnapshot {};
+    Catalog(const live::Json& data,FromSnapshot) {loadSnapshot(data);}
     live::Json snapshot() const;
     std::map<std::string,Cargo> cargo;
     std::map<std::string,std::string> cityNames,companyNames;
@@ -32,5 +35,6 @@ public:
     bool valid(const live::Route& route,const std::string& body) const;
 private:
     void loadSnapshot(const live::Json& data);
+    void tidyLabels();
 };
 }

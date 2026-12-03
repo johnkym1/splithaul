@@ -1,4 +1,4 @@
-param([switch]$SkipBuild,[string]$AppBuildDirectory='dispatch_cpp\build')
+﻿param([switch]$SkipBuild,[string]$AppBuildDirectory='dispatch_cpp\build')
 $ErrorActionPreference='Stop'
 $projectRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $payload=Join-Path $PSScriptRoot 'build\payload'
@@ -32,13 +32,14 @@ try {
     }
     & cmd /c installer\build_tools.cmd
     if($LASTEXITCODE -ne 0){throw 'Catalog packaging tool compilation failed.'}
+    & tools\build_profile_catalog.ps1
     $versionText=Get-Content -LiteralPath dispatch_cpp\app_version.h -Raw
     $version=[regex]::Match($versionText,'DISPATCH_VERSION_TEXT "([0-9.]+)"').Groups[1].Value
     if(!$version -or (Get-Item -LiteralPath $appBinary).VersionInfo.FileVersion -ne $version){throw 'The app binary and source versions do not match.'}
     New-Item -ItemType Directory -Path $payload -Force | Out-Null
     # Fail closed if an existing staging directory contains anything outside the
     # small, explicit payload. Never recursively copy the development workspace.
-    $allowed=@('SplitHaul.exe','installed-layout.json','catalogs\ats.json','catalogs\ets2.json','plugins\ats\GT_Telemetry.dll','plugins\ets2\GT_Telemetry.dll','notices\nlohmann-json-MIT.txt','notices\SCS-SDK-license.txt','mods\GT_Tanker_Combinations_ATS.scs','mods\GT_Tanker_Combinations_ETS2.scs','package-manifest.json')
+    $allowed=@('HeavyCargoTraffic.ps1','SplitHaul.exe','MapCatalogBuilder.exe','installed-layout.json','catalogs\ats.json','catalogs\ets2.json','plugins\ats\GT_Telemetry.dll','plugins\ets2\GT_Telemetry.dll','notices\nlohmann-json-MIT.txt','notices\SCS-SDK-license.txt','notices\MapCatalog-licenses.txt','mods\GT_Tanker_Combinations_ATS.scs','mods\GT_Tanker_Combinations_ETS2.scs','package-manifest.json')
     foreach($file in Get-ChildItem -LiteralPath $payload -Recurse -File){
         $relative=Get-PayloadRelativePath $file.FullName
         if($relative -notin $allowed){throw ('Unexpected file in release staging: '+$relative)}
@@ -47,10 +48,13 @@ try {
     if($LASTEXITCODE -ne 0){throw 'Packaged catalog/storage checks failed.'}
     foreach($dir in @('plugins\ats','plugins\ets2','notices','mods')){New-Item -ItemType Directory -Path (Join-Path $payload $dir) -Force | Out-Null}
     Copy-Item -LiteralPath $appBinary -Destination $payload
+    Copy-Item -LiteralPath tools\HeavyCargoTraffic.ps1 -Destination $payload
+    Copy-Item -LiteralPath tools\catalog-build\MapCatalogBuilder.exe -Destination $payload
     Copy-Item -LiteralPath native_job_bridge\build\shift-f9-ats\GT_Telemetry.dll -Destination (Join-Path $payload 'plugins\ats')
     Copy-Item -LiteralPath native_job_bridge\build\ets2\GT_Telemetry.dll -Destination (Join-Path $payload 'plugins\ets2')
     Copy-Item -LiteralPath dispatch_cpp\vendor\LICENSE.json.MIT -Destination (Join-Path $payload 'notices\nlohmann-json-MIT.txt')
     Copy-Item -LiteralPath native_job_bridge\vendor\scs_sdk_1_16\sdk_license.txt -Destination (Join-Path $payload 'notices\SCS-SDK-license.txt')
+    Copy-Item -LiteralPath tools\MapCatalog-licenses.txt -Destination (Join-Path $payload 'notices\MapCatalog-licenses.txt')
     foreach($mod in $trailerMods){
         $target=Join-Path $payload ('mods\'+$mod.filename)
         Copy-Item -LiteralPath (Join-Path $projectRoot ('trailer_mods\'+$mod.filename)) -Destination $target

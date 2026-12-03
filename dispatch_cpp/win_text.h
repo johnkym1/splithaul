@@ -41,4 +41,13 @@ inline std::string toUtf8(const std::wstring& text) {
         throw std::runtime_error("Cannot convert Windows text to UTF-8.");
     return result;
 }
+
+// Sort displayed names using the driver's language rules, ignoring case.
+// Numeric parts stay together naturally (Depot 2 before Depot 10).
+inline int compareNames(const std::string& a,const std::string& b) {
+    const auto left=toWide(a,0),right=toWide(b,0);
+    const int order=CompareStringEx(LOCALE_NAME_USER_DEFAULT,NORM_IGNORECASE|SORT_DIGITSASNUMBERS,left.c_str(),-1,right.c_str(),-1,nullptr,nullptr,0);
+    if(!order)throw std::runtime_error("Cannot sort display names.");
+    return order-CSTR_EQUAL;
+}
 }

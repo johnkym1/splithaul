@@ -1,6 +1,8 @@
 #include "ats_catalog.h"
 #include "dispatch_core.h"
 #include "city_positions.h"
+#include "win_text.h"
+#include "catalog_labels.h"
 #include <algorithm>
 #include <fstream>
 #include <regex>
@@ -10,7 +12,7 @@ namespace ats {
 namespace fs=std::filesystem;
 static std::string read(const fs::path& path) {std::ifstream in(path,std::ios::binary);if(!in)throw std::runtime_error("Cannot read game definitions: "+path.u8string());return {std::istreambuf_iterator<char>(in),std::istreambuf_iterator<char>()};}
 static std::string match(const std::string& value,const std::regex& pattern) {std::smatch m;return std::regex_search(value,m,pattern)?m[1].str():std::string();}
-static void sort(std::vector<Choice>& choices) {std::sort(choices.begin(),choices.end(),[](const Choice& a,const Choice& b){return a.label==b.label?a.id<b.id:a.label<b.label;});}
+void sortChoices(std::vector<Choice>& choices) {std::sort(choices.begin(),choices.end(),[](const Choice& a,const Choice& b){const auto order=winText::compareNames(a.label,b.label);return order?order<0:a.id<b.id;});}
 static std::string name(const std::map<std::string,std::string>& names,const std::string& id) {const auto n=names.find(id);return n==names.end()?dispatch::displayToken(id):n->second;}
 Catalog::Catalog(const fs::path& project) {
     positions=live::Json::parse(cityPositionsJson).at(dispatchGame::id).get<decltype(positions)>();
@@ -53,6 +55,15 @@ Catalog::Catalog(const fs::path& project) {
         }
     }
     if(locations.empty()||cargo.empty())throw std::runtime_error("Game catalog data is missing. Rebuild the extracted game-data catalog.");
+    tidyLabels();
+}
+void Catalog::tidyLabels() {
+    for(auto& entry:cityNames)entry.second=readableLabel(entry.second);
+    for(auto& entry:companyNames)entry.second=readableLabel(entry.second);
+    for(auto& entry:cargo) {
+        entry.second.label=readableLabel(entry.second.label);
+        if(entry.first=="empty_palet"&&entry.second.label=="Empty Palet")entry.second.label="Empty Pallets";
+    }
 }
 live::Json Catalog::snapshot() const {
     live::Json definitions=live::Json::object();
@@ -82,23 +93,24 @@ void Catalog::loadSnapshot(const live::Json& data) {
         for(const auto& id:entry.second)if(!live::identifier(id))throw std::runtime_error("Invalid reference in packaged game catalog.");
     }
     if(locations.empty()||cargo.empty())throw std::runtime_error("Packaged game catalog is empty.");
+    tidyLabels();
 }
 bool Catalog::compatible(const std::string& id,const std::string& body) const {const auto c=cargo.find(id);return c!=cargo.end()&&!body.empty()&&c->second.bodies.count(body)!=0;}
 std::vector<Choice> Catalog::cargoes(const std::string& company,const std::string& body) const {
-    std::vector<Choice> result;const auto found=outgoing.find(company);if(found!=outgoing.end())for(const auto& id:found->second)if(compatible(id,body))result.push_back({id,cargo.at(id).label});sort(result);return result;
+    std::vector<Choice> result;const auto found=outgoing.find(company);if(found!=outgoing.end())for(const auto& id:found->second)if(compatible(id,body))result.push_back({id,cargo.at(id).label});sortChoices(result);return result;
 }
 std::vector<Choice> Catalog::companies(const std::string& city,const std::string& body,const std::string& selectedCargo,bool source) const {
     std::vector<Choice> result;const auto found=locations.find(city);if(found!=locations.end())for(const auto& id:found->second) {
         if(!depotAvailable(city,id))continue;
         const auto accepted=incoming.find(id);if(source?!cargoes(id,body).empty():accepted!=incoming.end()&&accepted->second.count(selectedCargo))result.push_back({id,name(companyNames,id)});
     }
-    std::map<std::string,size_t> counts;for(const auto& c:result)++counts[c.label];for(auto& c:result)if(counts[c.label]>1)c.label+=" ["+c.id+"]";sort(result);return result;
+    std::map<std::string,size_t> counts;for(const auto& c:result)++counts[c.label];for(auto& c:result)if(counts[c.label]>1)c.label+=" ["+c.id+"]";sortChoices(result);return result;
 }
 std::vector<Choice> Catalog::sourceCities(const std::string& body) const {
-    std::vector<Choice> result;for(const auto& city:locations)if(!companies(city.first,body,"",true).empty())result.push_back({city.first,name(cityNames,city.first)});sort(result);return result;
+    std::vector<Choice> result;for(const auto& city:locations)if(!companies(city.first,body,"",true).empty())result.push_back({city.first,name(cityNames,city.first)});sortChoices(result);return result;
 }
 std::vector<Choice> Catalog::destinationCities(const std::string& selectedCargo) const {
-    std::vector<Choice> result;for(const auto& city:locations)if(!companies(city.first,"",selectedCargo,false).empty())result.push_back({city.first,name(cityNames,city.first)});sort(result);return result;
+    std::vector<Choice> result;for(const auto& city:locations)if(!companies(city.first,"",selectedCargo,false).empty())result.push_back({city.first,name(cityNames,city.first)});sortChoices(result);return result;
 }
 bool Catalog::alongRoute(const std::string& source,const std::string& first,const std::string& final) const {
     if(source==first||first==final||source==final||!positions.count(source)||!positions.count(first)||!positions.count(final))return false;

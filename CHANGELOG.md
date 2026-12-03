@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.23 — Optional Elisium physics, test pre-release, 3 December 2026
+
+- Add independent ATS and ETS2 next-launch Elisium physics checkboxes with
+  fixed gameplay values and no sliders. Use the matching game's original
+  physics definition, with credit to FABRICA MODELORVM. Default off.
+- Preserve previous profile settings, restore on disable, retain subsequent
+  manual adjustments, and roll back failed transactions. Updates retain choices.
+- Require the relevant game to be closed. Disable other physics mods when using
+  these options. Integrated driving validation remains pending.
+- Publish the accumulated local improvements since 0.3.14: C15 ACERT 625
+  conversions, per-profile map databases, readable alphabetical lists, live
+  ATS/ETS2 traffic density and optional heavy-cargo traffic.
+- Bundle both main mods at 1.7.0, retaining their established filenames.
+- App/plugin builds, physics/traffic fixture tests, UI checks, 9,218 catalog/storage
+  checks and 75 installer checks passed. No driving-success claim is made.
+
 ## 0.3.14 — Route guidance and driving extras, test pre-release, 29 November 2026
 
 - Guide multi-drop setup through pickup, final company and intermediate stops.

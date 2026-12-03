@@ -2,13 +2,13 @@
   {
     "game": "ats",
     "filename": "GT_Tanker_Combinations_ATS.scs",
-    "version": "1.3.0",
-    "sha256": "1e48a8f001e76482d51c8cc53985491a939ff42fecb6b59e9503704087dbb827"
+    "version": "1.7.0",
+    "sha256": "595e951559e152dba4db88c5dba6dec71cf8b50bdf5a753b1b5ede0d2cc10da3"
   },
   {
     "game": "ets2",
     "filename": "GT_Tanker_Combinations_ETS2.scs",
-    "version": "1.3.1",
-    "sha256": "654b0d1cac2ac1434f9c642137ffd4d01b5d10dc3e2bcebb961f561f2d495e0c"
+    "version": "1.7.0",
+    "sha256": "cec6a09251fb9699bbaeb40110461554e47470a11602c42ec3f8a11960c408a5"
   }
 ]

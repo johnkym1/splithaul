@@ -6,7 +6,20 @@
 /research/
 /backups/
 /confirmed_deliveries/
-/tools/
+/tools/*
+!/tools/HeavyCargoTraffic.ps1
+!/tools/profile_catalog_builder.py
+!/tools/scs_catalog_archives.py
+!/tools/catalog_sii_read.cpp
+!/tools/build_catalog_reader.cmd
+!/tools/build_profile_catalog.ps1
+!/tools/MapCatalog-licenses.txt
+!/tools/test_profile_catalog_builder.py
+!/tools/test_elisium_physics.py
+!/tools/test_heavy_traffic.py
+!/tools/test_daily_traffic.py
+!/tools/test_ats_live_traffic.py
+!/tools/traffic_test_support.py
 /dist/
 /trailer_mods/*.scs
 /publish/
@@ -38,3 +51,8 @@ __pycache__/
 *.pyc
 
 /multi_drop_preferences.json
+
+# Source dependency for the map database reader
+!/tools/vendor/
+/tools/vendor/*
+!/tools/vendor/sii-decrypt/

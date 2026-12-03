@@ -5,12 +5,12 @@ A Windows dispatch app for single-player **American Truck Simulator** and
 trailer combination, split the original cargo across deliveries, and keep an
 exportable job history.
 
-**[Download SplitHaul 0.3.14 for Windows](https://github.com/johnkym1/splithaul/releases/download/v0.3.14/SplitHaul-Setup-0.3.14-win64.exe)**
+**[Download SplitHaul 0.3.23 for Windows](https://github.com/johnkym1/splithaul/releases/download/v0.3.23/SplitHaul-Setup-0.3.23-win64.exe)**
 
-[Release notes and SHA-256 checksum](https://github.com/johnkym1/splithaul/releases/tag/v0.3.14)
+[Release notes and SHA-256 checksum](https://github.com/johnkym1/splithaul/releases/tag/v0.3.23)
 
 This is an unsigned test pre-release. Setup bundles the app, both game plugins,
-ATS mod **1.3.0** and ETS2 mod **1.3.1**. The green **Code** button
+ATS mod **1.7.0** and ETS2 mod **1.7.0**. The green **Code** button
 downloads source code; use the installer link to install the app.
 
 ## Watch the tutorial
@@ -21,7 +21,33 @@ See what SplitHaul does and how to get started in ATS and ETS2.
 
 **[Watch the full tutorial on YouTube](https://www.youtube.com/watch?v=jhU2Sac1kc8)**
 
-## New in 0.3.14
+## New in 0.3.23
+
+Options has separate **ATS Elisium physics (next launch)** and **ETS2 Elisium
+physics (next launch)** checkboxes. Close the relevant game before changing
+one. Each enables that game's full Elisium definition by FABRICA MODELORVM
+with fixed gameplay settings and no sliders. Both start off.
+
+The shared preset uses truck stability 30%, suspension stiffness 10% and cabin
+stiffness 50%, plus the previously tested brake strength (stored as 0.415244).
+It does not label that braking value as 40% on the current game's changed scale.
+Existing local and Steam profiles receive the settings. Unticking restores
+their previous values, preserving values manually changed since enabling.
+New profiles can be included by toggling off/on while the game is closed.
+
+Keep the main GT mod enabled and disable other physics mods, including the
+standalone Elisium Workshop entry. The ATS and ETS2 physics definitions are
+different; each checkbox uses the matching game version. Driving validation
+of the integrated presets remains pending.
+
+Also included since the last public release (0.3.14): profile-specific map
+databases with an Options rebuild button; readable alphabetical selections;
+optional C15 ACERT 625 engine conversions; separate live traffic-density
+choices for both games; and optional heavy-cargo traffic requiring the game's
+Heavy Cargo Pack. Heavy-cargo changes apply next launch. Existing road trains,
+wheels, R5 transmissions and speed-limit choices are retained.
+
+## Earlier driving and route improvements
 
 Multi-drop setup guides you through pickup, final delivery and intermediate
 stops in order. Round trips explain unavailable return-company choices without

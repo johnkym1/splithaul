@@ -3,6 +3,8 @@ $projectRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $compiler=Join-Path $projectRoot 'tools\inno-setup\ISCC.exe'
 $run=Join-Path $PSScriptRoot ('build\bundle-test-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $run | Out-Null
+# Child helpers now persist traffic intensity. Keep that preference isolated too.
+$env:LOCALAPPDATA=Join-Path $run 'local'
 $checks=0
 function Check([bool]$condition,[string]$message){
     if(!$condition){throw $message}
@@ -62,6 +64,7 @@ RunSetup $setup ($common+@('/TASKS=atsmod,etsmod',('/LOG="'+$run+'\install.log"'
 Check (!(Test-Path -LiteralPath $legacyExe)) 'Rename left the old executable active'
 Check ((Hash (Join-Path $app ('app-backups\DispatchPlanner.exe.'+$legacyHash+'.bak'))) -eq $legacyHash) 'Rename did not preserve the old application'
 Check ((Hash (Join-Path $app 'SplitHaul.exe')) -eq (Hash (Join-Path $payload 'SplitHaul.exe'))) 'Installed application differs from payload'
+Check ((Hash (Join-Path $app 'MapCatalogBuilder.exe')) -eq (Hash (Join-Path $payload 'MapCatalogBuilder.exe'))) 'Installed map database helper differs from payload'
 for($i=0;$i -lt 2;$i++){
     $target=Join-Path $homes[$i] ('mod\'+$names[$i])
     Check ((Hash $target) -eq (Hash (Join-Path $payload ('mods\'+$names[$i])))) 'Installed game mod differs from payload'
@@ -79,6 +82,7 @@ for($i=0;$i -lt 2;$i++){
 }
 RunSetup (Join-Path $app 'unins000.exe') @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/LOG="'+$run+'\uninstall.log"'))
 Check (!(Test-Path -LiteralPath (Join-Path $app 'SplitHaul.exe'))) 'Uninstall left the app executable'
+Check (!(Test-Path -LiteralPath (Join-Path $app 'MapCatalogBuilder.exe'))) 'Uninstall left the map database helper'
 for($i=0;$i -lt 2;$i++){
     $target=Join-Path $homes[$i] ('mod\'+$names[$i])
     Check ((Hash $target) -eq (Hash (Join-Path $payload ('mods\'+$names[$i])))) 'App uninstall removed or changed an installed game mod'

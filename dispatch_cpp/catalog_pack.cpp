@@ -52,6 +52,7 @@ int wmain(int argc,wchar_t** argv){try{
     dispatch::writeJsonAtomic(test/"app_options.json",{{"mode",3},{"dark_theme",true}});
     dispatch::fs::create_directories(test/"profiles_ets2"/"TEST");
     dispatch::writeJsonAtomic(test/"profiles_ets2"/"TEST"/"job_history.json",{{"keep","history"}});
+    dispatch::writeJsonAtomic(test/"profiles_ets2"/"TEST"/"map_catalog.json",{{"keep","profile map database"}});
     dispatch::writeJsonAtomic(test/"company_catalog.json",{{"keep",dispatch::Json::array({"existing"})}});
     const auto beforeOptions=dispatch::readJson(test/"app_options.json"),beforeHistory=dispatch::readJson(test/"profiles_ets2"/"TEST"/"job_history.json"),beforePlanner=dispatch::readJson(test/"company_catalog.json");
     auto updated=dispatch::readJson(package/"catalogs"/"ats.json");updated["city_names"]["test_city"]="Updated catalog";
@@ -60,6 +61,7 @@ int wmain(int argc,wchar_t** argv){try{
     check(dispatch::readJson(test/"catalogs"/"ats.json")==updated,"An update did not refresh the installed catalog");
     check(dispatch::readJson(test/"app_options.json")==beforeOptions,"An update reset user options");
     check(dispatch::readJson(test/"profiles_ets2"/"TEST"/"job_history.json")==beforeHistory,"An update reset delivery history");
+    check(dispatch::readJson(test/"profiles_ets2"/"TEST"/"map_catalog.json").at("keep")=="profile map database","An update reset a profile map database");
     check(dispatch::readJson(test/"company_catalog.json")==beforePlanner,"An update reset existing planner data");
     dispatch::writeJsonAtomic(package/"catalogs"/"ats.json",original);
     std::cout<<"PASS: "<<checks<<" packaged catalog/storage checks.\n";return 0;

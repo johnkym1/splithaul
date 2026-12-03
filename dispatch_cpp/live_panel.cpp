@@ -102,7 +102,7 @@ void LivePanel::selectGame(bool ets) {
     status=observedGame=live::Json::object();body.clear();signature.clear();offlineReason.clear();
     historyRows=0;historyError.clear();historyReceipt.clear();catalogError.clear();
     for(auto& choices:options)choices.clear();catalog.reset();
-    dlcSession.clear();tripKey.clear();loadTripPreferences();
+    dlcSession.clear();tripKey.clear();loadTripPreferences();catalogContext=live::Json::object();promptedCatalog.clear();lastCatalogCheck=0;
     try{catalog=std::make_unique<ats::Catalog>(project);catalog->filterDlcs=true;}catch(const std::exception& ex){catalogError=ex.what();}
 }
 void LivePanel::loadProfile(const std::string& name) {
@@ -256,14 +256,17 @@ void LivePanel::choices() {
             const auto index=std::uniform_int_distribution<size_t>(0,options[i].size()-1)(randomEngine);
             selected[i]=options[i][index].id;if(i==3)selected[4].clear();
         }
-        SendMessageW(combos[i],CB_RESETCONTENT,0,0);int chosen=-1;
-        for(const auto& c:options[i]){const auto index=SendMessageW(combos[i],CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wide(c.label).c_str()));if(c.id==selected[i])chosen=static_cast<int>(index);}
         // Keep the form while disconnected. Once a live trailer is known,
         // incompatible saved selections are cleared in dependency order.
-        if(chosen<0&&awaiting&&!selected[i].empty()){
+        const bool present=std::any_of(options[i].begin(),options[i].end(),[&](const ats::Choice& c){return c.id==selected[i];});
+        if(!present&&awaiting&&!selected[i].empty()){
             auto name=dispatch::displayToken(selected[i]);if(catalog){const auto& names=(i==0||i==3||i==5)?catalog->cityNames:catalog->companyNames;if(i==2){if(catalog->cargo.count(selected[i]))name=catalog->cargo.at(selected[i]).label;}else if(names.count(selected[i]))name=names.at(selected[i]);}
-            options[i].push_back({selected[i],name});chosen=static_cast<int>(SendMessageW(combos[i],CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wide(name).c_str())));
-        }else if(chosen<0&&!body.empty())selected[i].clear();
+            options[i].push_back({selected[i],name});
+        }else if(!present&&!body.empty())selected[i].clear();
+        // Display order is independent of the planner's route-priority order.
+        ats::sortChoices(options[i]);
+        SendMessageW(combos[i],CB_RESETCONTENT,0,0);int chosen=-1;
+        for(const auto& c:options[i]){const auto index=SendMessageW(combos[i],CB_ADDSTRING,0,reinterpret_cast<LPARAM>(wide(c.label).c_str()));if(c.id==selected[i])chosen=static_cast<int>(index);}
         SendMessageW(combos[i],CB_SETCURSEL,static_cast<WPARAM>(chosen),0);
     }if(multiDrop)intermediateDrops.at(editingDrop)={selected[3],selected[4]};syncing=false;
 }
@@ -327,7 +330,7 @@ void LivePanel::render() {
     if(multiDrop)EnableWindow(percentLabel,stopsEditable);
     else EnableWindow(percentLabel,IsWindowEnabled(percentEdit));
     EnableWindow(generateButton,stopsEditable&&availableDropCount>=3&&distanceValid&&SendMessageW(selectionCombo,CB_GETCURSEL,0,0)==0);
-    EnableWindow(dispatchButton,attached&&pendingCancelId.empty()&&status.value("can_queue",false)&&!pending&&!needsAcknowledgement&&valid);
+    EnableWindow(dispatchButton,!catalogProcess&&attached&&pendingCancelId.empty()&&status.value("can_queue",false)&&!pending&&!needsAcknowledgement&&valid);
     EnableWindow(acknowledgeButton,needsAcknowledgement);
     text(acknowledgeButton,awaiting&&resultState=="cancelled"?"Acknowledge cancellation":review?"Review job outcome":"Acknowledge completion");
     const bool pendingDispatch=!lastId.empty()&&!formClean&&!awaiting&&(!live::terminal(resultState)||planActive);
@@ -417,7 +420,7 @@ void LivePanel::render() {
         if(catalog&&ats::validDrops(*catalog,routes,body)){const auto km=ats::tripKm(*catalog,routes);if(km>=0)jobDescription+="\r\nEstimated trip: "+std::to_string(static_cast<unsigned>(std::lround(km)))+" km"+(preferredKm?" | preferred: "+std::to_string(preferredKm)+" km":"");if(!ats::tripFits(*catalog,routes,body,tripChoices))jobDescription+="\r\nThese stops exceed the route limit. Generate stops or revise the manual selection.";}
         jobDescription+="\r\nCity-distance estimate, not road/GPS distance. Preferred distance allows 20% extra.\r\nOriginal cargo split only; all trailers remain attached.";
     }
-    if(catalog)jobDescription+="\r\nDLC filter: "+std::to_string(catalog->loadedDlcs.size())+" map/content packages loaded by "+std::string(dispatchGame::id)+". Start the game to refresh.";
+    jobDescription+="\r\n"+catalogMessage;
     if(online){const auto profile=currentProfile(status);if(!profile.empty())jobDescription="Welcome, "+profile+"!\r\n"+jobDescription;else jobDescription="Waiting to identify the ATS profile.\r\n"+jobDescription;}
     text(jobText,jobDescription);
 }
@@ -510,6 +513,7 @@ void LivePanel::tick() {
     const auto session=online?status.value("session_id",std::string())+profile:std::string();bool dlcChanged=false;
     if(catalog&&session!=dlcSession){const auto loaded=ats::mountedDlcs(gameLog);dlcChanged=loaded!=catalog->loadedDlcs;catalog->loadedDlcs=loaded;dlcSession=session;tripKey.clear();}
     if(profileChanged){loadProfile(profile);lastHistorySync=0;historyRows=0;historyReceipt.clear();historyError.clear();displayedProfile=profile;const auto caption=wide(profile.empty()?"SplitHaul by grumpyman":"SplitHaul by grumpyman — "+profile);SendMessageW(parent,ProfileTitleMessage,reinterpret_cast<WPARAM>(&profile),reinterpret_cast<LPARAM>(caption.c_str()));}
+    updateCatalog(gameLog,profileChanged);pollCatalogBuild();
     std::string activeId=lastId;
     if(savedPlan&&!lastId.empty())try {
         plan=live::readJson(bridge/"plans"/(lastId+".json"));
@@ -565,6 +569,8 @@ void LivePanel::reviewRestart() {
     reviewPromptPosted=false;if(visible)render();
 }
 void LivePanel::send() {
+    if(catalogProcess)throw std::runtime_error("Wait for the map database build to finish.");
+    updateCatalog(currentGameLog(status),true);
     if(!pendingCancelId.empty())throw std::runtime_error("Wait for the cancellation request to finish.");
     if(profileData.empty()||currentProfile(bridgeStatus(bridge))!=displayedProfile)throw std::runtime_error("ATS profile changed or could not be identified. Wait for it to load.");
     if(ats::awaitingAcknowledgement(savedPlan,lastId,lastSession,formClearedId,plan,result)||ats::canConfirmUnrecordedCompletion(savedPlan,lastId,lastSession,formClearedId,plan,result,status,live::utcMs()))throw std::runtime_error("Acknowledge or review the previous job outcome before starting another dispatch.");
@@ -645,3 +651,4 @@ bool LivePanel::command(int id,int notification) {
     }
     if(id==DispatchId&&notification==BN_CLICKED){try{send();}catch(const std::exception& e){sendError=e.what();render();}return true;}return false;
 }
+#include "profile_catalog_ui.h"

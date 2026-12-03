@@ -40,3 +40,36 @@ Disable the old separate Eaton R5 and speed-limiter mods after enabling this upd
 Other mods replacing def/game_data.sii can override the limiter: check load order.
 The game_data baseline is the installed game definition; no old weather/mirror
 or map-specific game_data changes were imported from the previous limiter mods.
+
+
+SplitHaul C15 ACERT 625 engine conversions - 1.4.0
+
+Select "GT C15 ACERT 625 - Engine Conversion" in truck customization > Engine.
+Based on Caterpillar's 2007 C15 ACERT King of the Hill on-highway rating:
+625 mechanical hp (466 kW), 2050 lb-ft (2779 Nm), 15.2 litres,
+peak torque at 1200 rpm and 2100 rpm governed speed.
+Reference: Caterpillar brochure LEDT7017-01, specification and rating tables:
+https://f005.backblazeb2.com/file/Brickshelf/bs01/gallery/ZED/CATERPILLAR-C15/_w_caterpillar-c15_engine.pdf
+
+The torque curve is an original simulation approximation anchored to these
+published ratings, not a measured Caterpillar dyno trace. Full torque is used
+from 1200 to 1600 rpm, followed by a 625 hp power-limited region to 2100 rpm.
+Idle, automatic shift points and engine-brake tuning are gameplay choices.
+No AdBlue consumption. Original native truck sounds and icons are referenced;
+this does not provide authentic C15 recordings or replace other sound mods.
+These are optional conversions, not claims of factory fitment to every truck.
+Only the truck models listed in coverage.json are supported. Electric trucks
+and buses are excluded. Existing engines, badges, gearboxes and saves remain
+unchanged. No third-party engine definitions or sound assets are included.
+Purchase/select the engine to use it; updating the package does not retrofit it.
+In-game purchase, sound, shifting and driving require user verification.
+
+Heavy cargo traffic: 12 loads, no transformers. Optional in SplitHaul > Options.
+Spawn weight 0.2 per load. Close the game before changing; takes effect next launch.
+Heavy Cargo Pack is required only for this optional traffic feature.
+
+Daily traffic: choose Off, Light, Medium or Heavy in SplitHaul Options. Live intensity requires the updated GT Telemetry plugin. Disable other density mods.
+
+Optional ATS Elisium physics by FABRICA MODELORVM: enable in SplitHaul Options while the game is closed.
+Includes the full physics definition and fixed gameplay settings for existing profiles. Applies next launch.
+Disable other physics mods, including the standalone Elisium Workshop entry. Off restores previous gameplay settings.

@@ -1,5 +1,23 @@
 # Third-party notices
 
+- Optional Elisium physics definitions are by **FABRICA MODELORVM**. The original
+  definitions are retained byte-for-byte inside the combined mod archives,
+  with credits at `splithaul_physics/CREDITS.txt`.
+  [ETS2 Workshop source](https://steamcommunity.com/sharedfiles/filedetails/?id=3129467522)
+  and [ATS Workshop source](https://steamcommunity.com/sharedfiles/filedetails/?id=3133108536).
+  SplitHaul supplies the next-launch controls and the shared fixed gameplay
+  choices; those choices are not presented as the author's ATS recommendations.
+
+- The local map database helper includes Python and the PyInstaller bootloader,
+  plus the MIT SII decoder from https://github.com/liam-dong/SII-Decrypt-cpp
+  (commit `7dd74d79cc0c847be602dc6bb8309f4ecacdbd2a`).
+- Its HashFS reader uses the documented layout and a Python port of the SCS
+  CityHash variant from https://github.com/Wilps93/scs_tools (commit
+  `e147e755778579e78f80a406a53c64515113d7a1`), derived from Google CityHash.
+  The shipped notices are retained in `tools/MapCatalog-licenses.txt` and
+  installed as `notices/MapCatalog-licenses.txt`. Map/mod assets and personal
+  profile databases are read locally; they are not bundled in the helper.
+
 - `dispatch_cpp/vendor/json.hpp` is nlohmann JSON by Niels Lohmann. Its MIT
   license is retained at `dispatch_cpp/vendor/LICENSE.json.MIT`.
 - `native_job_bridge/vendor/scs_sdk_1_16/include/` contains SCS telemetry SDK

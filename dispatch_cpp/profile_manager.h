@@ -1,6 +1,7 @@
 #pragma once
 #include "profile_files.h"
 #include "ats_profile_welcome.h"
+#include "win_text.h"
 #include <tlhelp32.h>
 #include <shlobj.h>
 #include <array>
@@ -23,7 +24,7 @@ inline Entry inspect(const fs::path& path){
 inline std::vector<Entry> list(const fs::path& root,bool ets){
     std::vector<Entry> result;const auto folder=store(root,ets);if(!ordinaryDirectory(folder))return result;
     for(const auto& path:fs::directory_iterator(folder))try{result.push_back(inspect(path.path()));}catch(const std::exception&){}
-    std::sort(result.begin(),result.end(),[](const Entry& a,const Entry& b){return a.name<b.name;});return result;
+    std::sort(result.begin(),result.end(),[](const Entry& a,const Entry& b){const auto order=winText::compareNames(a.name,b.name);return order?order<0:a.id<b.id;});return result;
 }
 inline bool protectedEntry(const Entry& entry,const Protection& live,const fs::path& path,const fs::path& active){
     return (!active.empty()&&fs::absolute(path).lexically_normal()==fs::absolute(active).lexically_normal())||(live.running&&(live.name.empty()||live.name==entry.name));

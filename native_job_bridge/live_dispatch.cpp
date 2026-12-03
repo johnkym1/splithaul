@@ -31,6 +31,7 @@ static uintptr_t imageBase=0;
 static bool disabled=false,nativeFault=false;
 #include "host_builds.h"
 #include "native_calls.h"
+#include "native_traffic.h"
 #include "native_trailers.h"
 #ifdef GT_ENABLE_EXPERIMENTAL_CANCELLATION
 #include "cancellation_build.h"
@@ -540,7 +541,9 @@ SCSAPI_VOID liveEvent(const scs_event_t event,const void* info,const scs_context
         if(event!=SCS_TELEMETRY_EVENT_frame_end)return;
         if(callbackThread!=GetCurrentThreadId()){disabled=true;return;}
         appHotkey::poll();
-        const auto now=GetTickCount64();if(now-lastPoll<1000)return;lastPoll=now;tick();
+        const auto now=GetTickCount64();if(now-lastPoll<1000)return;lastPoll=now;
+nativeTraffic::tick(folder,session,callbackThread);
+        tick();
     }catch(const std::exception& ex){disabled=true;log((std::string("[GT_TELEMETRY] Disabled after storage/protocol error: ")+ex.what()).c_str());}
 }
 static void startupRejected(const char* reason,const std::string& hash) {
@@ -558,6 +561,7 @@ SCSAPI_RESULT scs_telemetry_init(const scs_u32_t version,const scs_telemetry_ini
     if(!p->register_for_event||!p->unregister_from_event||!p->register_for_channel||!p->unregister_from_channel)return SCS_RESULT_invalid_parameter;
     try {
         folder=live::ipcFolder();for(const auto& dir:{folder,folder/"claims",folder/"results",folder/"duplicates",folder/"plans",folder/"cancel_claims",folder/"cancel_results"})fs::create_directories(dir);
+        nativeTraffic::reset();
         session=live::uniqueId();callbackThread=GetCurrentThreadId();lastPoll=lastSpeed=lastTrailer=deadline=endedAt=0;disabled=nativeFault=driving=jobSeen=carSeen=busSeen=carActive=busActive=awaiting=monitoring=false;
         lastPosition=0;truckX=truckZ=0;
         job={};trailer={};working={};pickupNavigation={};chain={};menuSnapshot={};lastIgnition=0;ignitionOn=false;resumedTracking=false;autoOpenedRequest.clear();lastAutoOpenCheck=0;carryMode=carryPending=carryConfirming=false;carryDeadline=0;beforeLoadRevision=0;expectedUnits=routeMaximumUnits=0;expectedUnitKg=0;navigationDistance=0;lastNavigationDistance=0;beforeRevision=0;state="loaded";lastId.clear();lastProgress.clear();
