@@ -5,6 +5,7 @@
 // These are field descriptors in the exact pinned executables, not new calls.
 struct TrailerLayout {const char* hash;uintptr_t slave,accessories,path,definition;};
 static constexpr TrailerLayout trailerLayouts[]={
+    {"5b464cd13bfe4a1602de1bb9fdad8ef23f2b7a371ae48e9bfcb3634f326291c0",0x2dedf80,0x2dd5738,0x2df2d70,0x2dede18},
     {"63ecae85a070934530d9fd971d4d56e5479f1214d7077b403f79b8981c613e08",0x2debde0,0x2dd3718,0x2df0bd0,0x2debc78},
     {"055ec5343d53bd427de54b06eca74937f0d348dbb0c5d71862edddcf45e2db66",0x2de5080,0x2dcc9b8,0x2de9e70,0x2de4f18},
     {"28ca69a7eca99519371adcc3e78b978946ad28ce57332780e9fe4175be92f6a7",0x2deabc0,0x2dd2648,0x2def980,0x2deaa58}

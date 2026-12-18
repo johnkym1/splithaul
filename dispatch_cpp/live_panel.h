@@ -99,5 +99,6 @@ private:
     void pollCancelResult();
     unsigned remainingPercent() const;
     bool clearCompletedForm();
+    void continueInterruptedPlan();
     void syncHistory();
 };

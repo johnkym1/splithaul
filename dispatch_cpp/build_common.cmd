@@ -74,5 +74,9 @@ if errorlevel 1 exit /b 1
 cl %compilerFlags% profile_catalog_tests.cpp %buildOutput%\dispatch_core.obj %buildOutput%\ats_catalog.obj /Fo:%buildOutput%\profile_catalog_tests.obj /Fe:%buildOutput%\profile_catalog_tests.exe /link bcrypt.lib /INCREMENTAL:NO
 if errorlevel 1 exit /b 1
 %buildOutput%\profile_catalog_tests.exe
+if errorlevel 1 exit /b 1
+cl %compilerFlags% plan_recovery_tests.cpp %buildOutput%\dispatch_core.obj %buildOutput%\ats_catalog.obj %buildOutput%\job_history.obj /Fo:%buildOutput%\plan_recovery_tests.obj /Fe:%buildOutput%\plan_recovery_tests.exe /link bcrypt.lib /INCREMENTAL:NO
+if errorlevel 1 exit /b 1
+%buildOutput%\plan_recovery_tests.exe
 exit /b %errorlevel%
 

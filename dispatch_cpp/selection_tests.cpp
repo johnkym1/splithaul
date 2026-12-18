@@ -12,7 +12,7 @@ struct LivePanelSelectionTest {
         if(!parent)throw std::runtime_error("Cannot create isolated selection test window");
         const auto statusHeading=CreateWindowW(L"STATIC",L"Dispatch status",WS_CHILD,0,0,0,0,parent,reinterpret_cast<HMENU>(static_cast<INT_PTR>(LivePanel::StatusHeadingId)),app,nullptr);
         LivePanel panel(parent,app,project);
-        if(!panel.catalog)throw std::runtime_error("Selection test catalog failed");
+        panel.catalog=std::make_unique<ats::Catalog>(project);
         auto& catalog=*panel.catalog;catalog.filterDlcs=false;
         panel.project=project/"dispatch_cpp/build/multi-drop/selection-preferences"/live::uniqueId();std::filesystem::create_directories(panel.project);panel.preferredKm=0;panel.roundTrip=false;SetWindowTextW(panel.distanceEdit,L"0");
         catalog.positions={{"a",{0,0}},{"b",{10000,0}},{"c",{20000,0}},{"d",{0,20000}},{"e",{0,10000}}};
@@ -41,10 +41,30 @@ struct LivePanelSelectionTest {
         catalog.positions["port"]={10,0};catalog.locations["port"]={"ferry"};catalog.outgoing["ferry"]={};
         panel.selected.fill({});panel.status["truck_position"]={{"x",10},{"z",0}};
         check(panel.defaultPickupCity()&&panel.selected[0]=="a","Nearest ferry-only city blocked a nearby compatible pickup");
+        for(const bool ets:{false,true}) {
+            dispatchGame::select(ets);panel.body.clear();panel.status["trailer"]["connected"]=false;panel.selected.fill({});
+            check(panel.defaultPickupCity()&&panel.selected[0]=="a","No-trailer pickup did not default past a ferry-only city");
+            panel.choices();panel.render();
+            check(IsWindowEnabled(panel.combos[0]),"No-trailer pickup city stayed locked");
+            check(!IsWindowEnabled(panel.combos[1])&&!IsWindowEnabled(panel.combos[2])&&!IsWindowEnabled(panel.dispatchButton),"No trailer unlocked company, cargo or dispatch");
+            wchar_t noTrailerWarning[128]={};GetWindowTextW(panel.roadTrainWarning,noTrailerWarning,128);
+            check(std::wstring(noTrailerWarning)==L"NO TRAILER ATTACHED","No-trailer warning missing");
+            check(std::none_of(panel.options[0].begin(),panel.options[0].end(),[](const ats::Choice& c){return c.id=="port";}),"No-trailer list offered a ferry-only city");
+            choose(0,"b");check(panel.selected[0]=="b"&&!panel.defaultPickupCity(),"No-trailer manual city was not retained");
+            panel.status["job"]={{"active",true}};panel.render();check(!IsWindowEnabled(panel.combos[0]),"Active job unlocked no-trailer pickup");panel.status["job"]={{"active",false}};
+            panel.online=false;panel.render();check(!IsWindowEnabled(panel.combos[0])&&GetWindowTextLengthW(panel.roadTrainWarning)==0,"Offline state retained no-trailer warning or enabled city");panel.online=true;
+            panel.body="curtainside";panel.status["trailer"]["connected"]=true;panel.choices();panel.render();
+            check(panel.selected[0]=="b"&&IsWindowEnabled(panel.combos[1]),"Attaching trailer lost valid city or kept company locked");
+            check(GetWindowTextLengthW(panel.roadTrainWarning)==0,"Attaching trailer retained no-trailer warning");
+        }
+        dispatchGame::select(false);
         panel.selected.fill({});panel.body="fueltank";
         check(!panel.defaultPickupCity()&&panel.selected[0].empty(),"No compatible nearby depot invented a pickup");
         panel.body="curtainside";panel.status["truck_position"]={{"x",50000},{"z",50000}};
-        check(!panel.defaultPickupCity()&&panel.selected[0].empty(),"Pickup search exceeded its existing distance limit");
+        check(panel.defaultPickupCity()&&panel.selected[0]=="c","Pickup beyond the old distance limit did not select the closest compatible city");
+        panel.choices();check(panel.selected[0]=="c","Closest pickup was cleared by the city dropdown");
+        panel.selected.fill({});const auto mapped=catalog.positions;catalog.positions.clear();
+        check(!panel.defaultPickupCity(),"Missing map coordinates invented a pickup");catalog.positions=mapped;
         catalog.positions.erase("port");catalog.locations.erase("port");catalog.outgoing.erase("ferry");
         panel.status["truck_position"]={{"x",0},{"z",0}};
         panel.selected[0]="b";check(!panel.defaultPickupCity()&&panel.selected[0]=="b","Current city overwrote a manual selection");

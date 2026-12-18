@@ -2,13 +2,13 @@
   {
     "game": "ats",
     "filename": "GT_ATS_Mods_Pack.scs",
-    "version": "1.7.1",
-    "sha256": "cf3f67ee28d3734e025d21c1c2df767747cab024f8df9f427ff9ce977edeeafe"
+    "version": "1.7.2",
+    "sha256": "793f88a058cd91b0a78332d388758289b833ebbff8efa02cc27b9c90c49668d5"
   },
   {
     "game": "ets2",
     "filename": "GT_ETS_Mods_Pack.scs",
-    "version": "1.7.1",
-    "sha256": "7ea33f6bf6320e8b48c047a336f4c711d385977ca9579516867fae425e1161b2"
+    "version": "1.7.2",
+    "sha256": "a37d7f7cd5eba793a5c93eae8d944526752bbc8b694cb21bde31e0bdee2c0301"
   }
 ]

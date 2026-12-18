@@ -7,6 +7,7 @@
 #include <fstream>
 #include <regex>
 #include <cmath>
+#include <limits>
 
 namespace ats {
 namespace fs=std::filesystem;
@@ -107,7 +108,20 @@ std::vector<Choice> Catalog::companies(const std::string& city,const std::string
     std::map<std::string,size_t> counts;for(const auto& c:result)++counts[c.label];for(auto& c:result)if(counts[c.label]>1)c.label+=" ["+c.id+"]";sortChoices(result);return result;
 }
 std::vector<Choice> Catalog::sourceCities(const std::string& body) const {
-    std::vector<Choice> result;for(const auto& city:locations)if(!companies(city.first,body,"",true).empty())result.push_back({city.first,name(cityNames,city.first)});sortChoices(result);return result;
+    std::vector<Choice> result;
+    for(const auto& city:locations) {
+        bool available=!body.empty()&&!companies(city.first,body,"",true).empty();
+        // Before a trailer is attached, offer real pickup depots without
+        // relaxing the company, cargo or dispatch compatibility checks.
+        if(body.empty())for(const auto& company:city.second) {
+            if(!depotAvailable(city.first,company))continue;
+            const auto out=outgoing.find(company);if(out==outgoing.end())continue;
+            for(const auto& id:out->second){const auto c=cargo.find(id);if(c!=cargo.end()&&!c->second.bodies.empty()){available=true;break;}}
+            if(available)break;
+        }
+        if(available)result.push_back({city.first,name(cityNames,city.first)});
+    }
+    sortChoices(result);return result;
 }
 std::vector<Choice> Catalog::destinationCities(const std::string& selectedCargo) const {
     std::vector<Choice> result;for(const auto& city:locations)if(!companies(city.first,"",selectedCargo,false).empty())result.push_back({city.first,name(cityNames,city.first)});sortChoices(result);return result;
@@ -131,8 +145,8 @@ std::vector<Choice> Catalog::firstStops(const std::string& selectedCargo,const s
 }
 std::string Catalog::nearbyCity(double x,double z,const std::string& pickupBody) const {
     if(!std::isfinite(x)||!std::isfinite(z))return {};
-    double nearest=3000;std::string result;
-    for(const auto& p:positions)if(locations.count(p.first)){const double distance=std::hypot(x-p.second[0],z-p.second[1]);if(distance<nearest&&(pickupBody.empty()||!companies(p.first,pickupBody,"",true).empty())){nearest=distance;result=p.first;}}
+    double nearest=std::numeric_limits<double>::infinity();std::string result;
+    for(const auto& city:sourceCities(pickupBody)){const auto p=positions.find(city.id);if(p==positions.end())continue;const double distance=std::hypot(x-p->second[0],z-p->second[1]);if(distance<nearest){nearest=distance;result=city.id;}}
     return result;
 }
 bool Catalog::valid(const live::Route& r,const std::string& body) const {

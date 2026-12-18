@@ -16,6 +16,7 @@ static std::atomic<unsigned> presses=0;
 static std::atomic<unsigned> hotkeyEvents=0,rawChords=0,inputSource=0;
 static std::atomic<bool> registeredHotkey=false,listenerRunning=false,foregroundConfirmed=false,minimizedGame=false;
 static std::atomic<DWORD> registrationError=0;
+static std::atomic<unsigned> launchElapsedMs=0;
 static ATOM hotkeyId=0;
 static std::atomic<DWORD> listenerThreadId=0;
 static constexpr UINT recoveredMessage=WM_APP+92;
@@ -35,6 +36,7 @@ static BOOL CALLBACK findWindow(HWND hwnd,LPARAM param) {
     if(same){search.found=hwnd;return FALSE;}return TRUE;
 }
 static void openApp(bool explicitShortcut) {
+    const auto started=GetTickCount64();
     DWORD error=ERROR_SUCCESS;
     foregroundConfirmed.store(false);minimizedGame.store(false);
     try {
@@ -55,8 +57,20 @@ static void openApp(bool explicitShortcut) {
                 else error=GetLastError();
             }
             if(!error&&appPid) {
-                bool focused=waitForForeground(appPid,search.found?750:5000);
-                if(!focused&&explicitShortcut&&foregroundProcess()==GetCurrentProcessId()&&WaitForSingleObject(stopEvent,0)!=WAIT_OBJECT_0) {
+                bool focused=false;
+                // Discover the window while the process starts; don't spend five
+                // seconds passively waiting for an activation it may have missed.
+                const auto until=GetTickCount64()+8000;
+                while(GetTickCount64()<until&&WaitForSingleObject(stopEvent,0)!=WAIT_OBJECT_0) {
+                    if(foregroundProcess()==appPid){focused=true;break;}
+                    if(!search.found)EnumWindows(findWindow,reinterpret_cast<LPARAM>(&search));
+                    const auto foreground=foregroundProcess();
+                    // Respect a deliberate switch to an unrelated application.
+                    if(foreground&&foreground!=GetCurrentProcessId()&&foreground!=appPid)break;
+                    if(search.found){AllowSetForegroundWindow(appPid);ShowWindowAsync(search.found,SW_RESTORE);SetForegroundWindow(search.found);PostMessageW(search.found,dispatchLauncher::showMessage,0,0);if(waitForForeground(appPid,150)){focused=true;break;}if(explicitShortcut)break;}
+                    if(WaitForSingleObject(stopEvent,50)==WAIT_OBJECT_0)break;
+                }
+                if(!focused&&search.found&&explicitShortcut&&foregroundProcess()==GetCurrentProcessId()&&WaitForSingleObject(stopEvent,0)!=WAIT_OBJECT_0) {
                     // Yield exclusive-fullscreen focus from our own game window.
                     // This is limited to the user's explicit shortcut request.
                     const auto game=GetForegroundWindow();ShowWindowAsync(game,SW_MINIMIZE);minimizedGame.store(true);AllowSetForegroundWindow(appPid);
@@ -68,7 +82,7 @@ static void openApp(bool explicitShortcut) {
             }
         }
     }catch(...){lastStage.store(4);error=ERROR_GEN_FAILURE;}
-    lastError.store(error);notice.store(error+1);busy.store(false);
+    launchElapsedMs.store(static_cast<unsigned>(GetTickCount64()-started));lastError.store(error);notice.store(error+1);busy.store(false);
 }
 static void updateRegistration() {
     const bool active=foregroundProcess()==GetCurrentProcessId();
@@ -128,5 +142,5 @@ static void poll() {
     }
 }
 static void shutdown() {if(stopEvent)SetEvent(stopEvent);if(listener.joinable())listener.join();if(worker.joinable())worker.join();if(stopEvent){CloseHandle(stopEvent);stopEvent=nullptr;}}
-static live::Json status() {return {{"shortcut",dispatchLauncher::shortcutLabel},{"presses",presses.load()},{"windows_hotkey_events",hotkeyEvents.load()},{"raw_chords",rawChords.load()},{"last_input",inputSource.load()==1?"windows_hotkey":inputSource.load()==2?"key_state_backup":"none"},{"foreground_pid",foregroundProcess()},{"busy",busy.load()},{"stage",lastStage.load()},{"windows_error",lastError.load()},{"listener_running",listenerRunning.load()},{"registered",registeredHotkey.load()},{"registration_error",registrationError.load()},{"foreground_confirmed",foregroundConfirmed.load()},{"game_minimized",minimizedGame.load()}};}
+static live::Json status() {return {{"launch_elapsed_ms",launchElapsedMs.load()},{"shortcut",dispatchLauncher::shortcutLabel},{"presses",presses.load()},{"windows_hotkey_events",hotkeyEvents.load()},{"raw_chords",rawChords.load()},{"last_input",inputSource.load()==1?"windows_hotkey":inputSource.load()==2?"key_state_backup":"none"},{"foreground_pid",foregroundProcess()},{"busy",busy.load()},{"stage",lastStage.load()},{"windows_error",lastError.load()},{"listener_running",listenerRunning.load()},{"registered",registeredHotkey.load()},{"registration_error",registrationError.load()},{"foreground_confirmed",foregroundConfirmed.load()},{"game_minimized",minimizedGame.load()}};}
 }

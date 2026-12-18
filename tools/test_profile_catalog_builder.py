@@ -6,10 +6,22 @@ import struct
 import tempfile
 import unittest
 import zipfile
-from profile_catalog_builder import build, decode_definition
+from profile_catalog_builder import build, decode_definition, profile_string
 from scs_catalog_archives import Archive, cityhash
 
 class CatalogTests(unittest.TestCase):
+    def test_profile_string_forms(self):
+        for encoded,expected in [('mitsfits','mitsfits'),('"mitsfits"','mitsfits'),
+                                 ('"John Alone"','John Alone'),('"Kým"','Kým'),
+                                 (r'"K\xc3\xbdm"','Kým'),(r'"A\"B"','A"B')]:
+            with self.subTest(encoded=encoded):
+                self.assertEqual(profile_string('SiiNunit\r\n{\r\n profile_name: '+encoded+' // comment\r\n}', 'profile_name'),expected)
+        self.assertEqual(profile_string('map_path: "/map/usa.mbd"','map_path'),'/map/usa.mbd')
+        self.assertEqual(profile_string('// profile_name: wrong\nprofile_name: mitsfits','profile_name'),'mitsfits')
+        for text in ['profile_name: "unfinished','profile_name: mitsfits extra',
+                     'profile_name: mitsfits\nprofile_name: Other',r'profile_name: "bad\xGG"']:
+            with self.subTest(text=text),self.assertRaises(ValueError): profile_string(text,'profile_name')
+
     def test_cityhash_reference_vectors(self):
         for text,expected in [(b'',0x9ae16a3b2f90404f),(b'abc',0x3a912f483a4ece31),(b'def/city.sii',0x9a5cb1ebaac98229),(b'x'*17,0xccde5b4c17d97655),(b'x'*33,0x83d2f4e954e9c837),(b'y'*100,0x07a9c72386a250d6)]:
             self.assertEqual(cityhash(text),expected)
@@ -51,6 +63,18 @@ class CatalogTests(unittest.TestCase):
             self.assertNotIn('london',data['city_names'])
             self.assertEqual(data['city_positions'],{})
             self.assertEqual(data['source_context'],ctx)
+            # Same profile, alternate valid SII serialization: complete build
+            # must still work, without weakening identity/map checks.
+            original_profile=(profile/'profile.sii').read_bytes()
+            (profile/'profile.sii').write_bytes(original_profile.replace(b'"Australia"',b'Australia'))
+            unquoted_hash=hashlib.sha256((profile/'profile.sii').read_bytes()).hexdigest()
+            unquoted=build(request)
+            self.assertEqual(unquoted['locations'],data['locations'])
+            self.assertEqual(unquoted['cargo'],data['cargo'])
+            self.assertEqual(hashlib.sha256((profile/'profile.sii').read_bytes()).hexdigest(),unquoted_hash)
+            (profile/'profile.sii').write_bytes(original_profile.replace(b'"Australia"',b'Other'))
+            with self.assertRaisesRegex(ValueError,'identity changed'):build(request)
+            (profile/'profile.sii').write_bytes(original_profile)
             bad=copy.deepcopy(request);bad['context']['map']='/map/europe.mbd'
             with self.assertRaisesRegex(ValueError,'map changed'):build(bad)
             bad=copy.deepcopy(request);bad['context']['profile']='Other'

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.34 - ATS compatibility test release, 18 December 2026
+
+- Add exact-build ATS 1.62.3.2 support for dispatch, trailer detection,
+  cancellation, menu detection and live traffic settings. Retain earlier
+  supported executables and reject unknown builds.
+- Include the local 0.3.25-0.3.33 improvements: Real Physics labels, component
+  repair controls, integrated garage repairs, Shift+F9 and plan recovery,
+  unquoted-profile database import, no-trailer guidance and closest-city pickup.
+- Bundle GT ATS Mods Pack and GT ETS Mods Pack 1.7.2 under their existing names.
+- App/plugin regressions, offline game-code comparisons, 15 garage signatures,
+  8 installer plugin checks, 13 mod checks and 57 bundle checks passed.
+- Published for external testing; ATS 1.62.3.2 in-game validation is pending.
+  ETS2 1.62.4.2 is not supported. Future 1.62.x patches are not automatically
+  accepted. Previous public releases remain available for rollback.
+
 ## 0.3.24 - Alpha release, 3 December 2026
 
 - Rename both packs and standalone downloads to GT ATS Mods Pack and GT ETS

@@ -15,6 +15,7 @@
 #include "ats_profile_welcome.h"
 #include "profile_files.h"
 #include "restart_match.h"
+#include "plan_recovery.h"
 #include "../dispatch_shared/cancel_protocol.h"
 #include "cancel_hint.h"
 #include "win_text.h"
@@ -62,7 +63,8 @@ live::Json bridgeStatus(const std::filesystem::path& bridge) {
 }
 }
 LivePanel::LivePanel(HWND h,HINSTANCE app,const std::filesystem::path& root):parent(h),instance(app),project(root),bridge(live::ipcFolder()) {
-    try{catalog=std::make_unique<ats::Catalog>(project);catalog->filterDlcs=true;}catch(const std::exception& e){catalogError=e.what();}
+    // The active profile database is loaded and validated by tick(). Scanning
+    // extracted base definitions here only delays opening and is discarded.
     const wchar_t* names[]={L"Pickup city",L"Pickup company",L"Cargo for attached trailer",L"Delivery city",L"Delivery company",L"Final delivery city",L"Final delivery company"};
     for(size_t i=0;i<7;++i){labels[i]=CreateWindowW(L"STATIC",names[i],WS_CHILD|SS_LEFT,0,0,0,0,parent,nullptr,instance,nullptr);combos[i]=CreateWindowW(WC_COMBOBOXW,L"",WS_CHILD|WS_TABSTOP|WS_VSCROLL|CBS_DROPDOWNLIST|CBS_HASSTRINGS|CBS_OWNERDRAWFIXED,0,0,0,0,parent,reinterpret_cast<HMENU>(static_cast<INT_PTR>(400+i)),instance,nullptr);SendMessageW(combos[i],CB_SETMINVISIBLE,10,0);}
     percentLabel=CreateWindowW(L"STATIC",L"Final load remaining (%)",WS_CHILD,0,0,0,0,parent,nullptr,instance,nullptr);
@@ -103,7 +105,7 @@ void LivePanel::selectGame(bool ets) {
     historyRows=0;historyError.clear();historyReceipt.clear();catalogError.clear();
     for(auto& choices:options)choices.clear();catalog.reset();
     dlcSession.clear();tripKey.clear();loadTripPreferences();catalogContext=live::Json::object();promptedCatalog.clear();lastCatalogCheck=0;
-    try{catalog=std::make_unique<ats::Catalog>(project);catalog->filterDlcs=true;}catch(const std::exception& ex){catalogError=ex.what();}
+    // updateCatalog loads the selected game's validated profile database.
 }
 void LivePanel::loadProfile(const std::string& name) {
     intermediateDrops.assign(2,{});dropCount=3;editingDrop=0;
@@ -224,7 +226,7 @@ unsigned LivePanel::remainingPercent() const {
     const auto percent=static_cast<unsigned>(std::wcstoul(value,nullptr,10));if(percent<1||percent>99)throw std::runtime_error("Choose a remaining percentage from 1 to 99.");return percent;
 }
 bool LivePanel::shouldWarnOnClose() const {
-    const bool same=online&&lastSession==status.value("session_id",std::string());
+    const bool same=online&&(lastSession==status.value("session_id",std::string())||ats::planInCurrentSession(status,lastId,lastSession));
     const auto j=status.value("job",live::Json::object());
     if(online&&j.value("active",false))return true;
     const auto phase=plan.value("state",std::string());
@@ -292,7 +294,7 @@ void LivePanel::updateStatus(const std::string& message,bool attention,uint64_t 
 void LivePanel::render() {
     const auto t=status.value("trailer",live::Json::object());const auto j=status.value("job",live::Json::object());
     const auto resultState=result.value("state",std::string());
-    const bool currentSession=online&&lastSession==status.value("session_id",std::string());
+    const bool currentSession=online&&(lastSession==status.value("session_id",std::string())||ats::planInCurrentSession(status,lastId,lastSession));
     const bool receiptExpired=result.empty()&&submitted&&live::utcMs()>submitted+125000;
     const auto planState=plan.value("state",std::string());
     const bool planActive=savedPlan&&currentSession&&!plan.empty()&&planState!="complete"&&planState!="stopped"&&planState!="uncertain";
@@ -300,18 +302,20 @@ void LivePanel::render() {
     const bool formClean=!lastId.empty()&&formClearedId==lastId;
     const bool awaiting=ats::awaitingAcknowledgement(savedPlan,lastId,lastSession,formClearedId,plan,result);
     const bool review=online&&ats::canConfirmUnrecordedCompletion(savedPlan,lastId,lastSession,formClearedId,plan,result,status,live::utcMs());
-    const bool needsAcknowledgement=awaiting||review;
+    const bool continuePlan=online&&savedPlan&&!formClean&&ats::remainingPlanReview(plan,result,status,lastId,lastSession,live::utcMs());
+    const bool needsAcknowledgement=awaiting||review||continuePlan;
     const bool attached=online&&!profileData.empty()&&t.value("connected",false)&&live::supportedTrailer(t)&&!body.empty();
     const bool pickupComplete=!selected[0].empty()&&!selected[1].empty()&&!selected[2].empty();
     const bool finalComplete=pickupComplete&&catalog&&catalog->valid(finalRoute(),body);
     const bool editable=attached&&!pending&&!needsAcknowledgement;
+    const bool pickupEditable=online&&!profileData.empty()&&catalog&&!catalogProcess&&pendingCancelId.empty()&&!pending&&!needsAcknowledgement&&!shouldWarnOnClose()&&(!t.value("connected",false)||attached);
     for(size_t i=0;i<7;++i){
         bool prerequisite=i==0||!selected[(i==3||i==5)?2:i-1].empty();
         if(multiDrop){
             if(i==5||i==6)prerequisite=prerequisite&&pickupComplete;
             if(i==3||i==4)prerequisite=prerequisite&&finalComplete;
         }
-        EnableWindow(combos[i],editable&&!(twoStop&&!multiDrop&&randomMiddle&&(i==3||i==4))&&prerequisite&&!options[i].empty());
+        EnableWindow(combos[i],(i==0?pickupEditable:editable)&&!(twoStop&&!multiDrop&&randomMiddle&&(i==3||i==4))&&prerequisite&&!options[i].empty());
     }
     if(multiDrop&&roundTrip)EnableWindow(combos[5],FALSE);
     for(size_t i=0;i<7;++i)EnableWindow(labels[i],IsWindowEnabled(combos[i]));
@@ -332,17 +336,18 @@ void LivePanel::render() {
     EnableWindow(generateButton,stopsEditable&&availableDropCount>=3&&distanceValid&&SendMessageW(selectionCombo,CB_GETCURSEL,0,0)==0);
     EnableWindow(dispatchButton,!catalogProcess&&attached&&pendingCancelId.empty()&&status.value("can_queue",false)&&!pending&&!needsAcknowledgement&&valid);
     EnableWindow(acknowledgeButton,needsAcknowledgement);
-    text(acknowledgeButton,awaiting&&resultState=="cancelled"?"Acknowledge cancellation":review?"Review job outcome":"Acknowledge completion");
+    text(acknowledgeButton,continuePlan?"Continue remaining stops":awaiting&&resultState=="cancelled"?"Acknowledge cancellation":review?"Review job outcome":"Acknowledge completion");
     const bool pendingDispatch=!lastId.empty()&&!formClean&&!awaiting&&(!live::terminal(resultState)||planActive);
     const auto cancelReason=ats::cancelUnavailableReason(online,!profileData.empty(),!pendingCancelId.empty(),status,pendingDispatch);
     EnableWindow(cancelButton,ats::cancelActionAvailable(online,!profileData.empty(),!pendingCancelId.empty(),status,pendingDispatch));
     if(cancelTooltip){cancelTooltipText=wide(cancelReason);TOOLINFOW tool={};tool.cbSize=sizeof(tool);tool.hwnd=parent;tool.uId=503;tool.lpszText=cancelTooltipText.empty()?const_cast<wchar_t*>(L""):cancelTooltipText.data();SendMessageW(cancelTooltip,TTM_UPDATETIPTEXTW,0,reinterpret_cast<LPARAM>(&tool));SendMessageW(cancelTooltip,TTM_ACTIVATE,visible&&!cancelReason.empty(),0);}
     const bool roadTrainNotice=online&&live::overBDoubleWarning(t);
-    text(roadTrainWarning,roadTrainNotice?"over B-Double not recommended":"");
-    ShowWindow(roadTrainWarning,visible&&roadTrainNotice?SW_SHOW:SW_HIDE);
+    const bool noTrailer=online&&!t.value("connected",false);
+    text(roadTrainWarning,noTrailer?"NO TRAILER ATTACHED":roadTrainNotice?"over B-Double not recommended":"");
+    ShowWindow(roadTrainWarning,visible&&(noTrailer||roadTrainNotice)?SW_SHOW:SW_HIDE);
     if(!catalogError.empty())text(trailerText,catalogError);
     else if(!online)text(trailerText,"Trailer information will appear when ATS is connected.");
-    else if(!attached)text(trailerText,t.value("connected",false)?live::trailerSupportMessage(t):"Attach an owned combination of 1-"+std::to_string(live::trailerLimit())+" trailers. Recognised dollies are excluded.");
+    else if(!attached)text(trailerText,t.value("connected",false)?live::trailerSupportMessage(t):"Attach an owned trailer to unlock pickup company, cargo and dispatch.\r\nYou can choose the pickup city now. Supported: 1-"+std::to_string(live::trailerLimit())+" trailers; recognised dollies are excluded.");
     else {
         std::string description="Attached: "+std::to_string(t.value("trailer_count",0u))+" trailer(s), "+std::to_string(t.value("dolly_count",0u))+" dolly/dollies | "+dispatch::displayToken(body)+" | "+dispatch::displayToken(t.value("chain_type",std::string()));
         const auto capacity=status.value("trailer_capacity",live::Json::object());
@@ -362,6 +367,7 @@ void LivePanel::render() {
     std::string message;
     if(!sendError.empty())message=sendError;
     else if(awaiting)message=resultState=="cancelled"?"Job cancelled.\r\nAcknowledge cancellation to clear this form and choose a new job.":(savedPlan?"All deliveries completed successfully.":"Delivery completed successfully.")+std::string("\r\nAcknowledge completion to clear this form and choose a new job.");
+    else if(continuePlan)message="The previous delivery ended while SplitHaul was not tracking.\r\nChoose Continue remaining stops to review it and restore the remaining load.";
     else if(review)message="ATS has no active job. The previous session has no delivery receipt.\r\nUse Review job outcome to check what happened.";
     else if(!online&&gameClosed)message="ATS has closed. Your dispatch details are retained.\r\nAfter reopening ATS, load your profile and bring this app forward to review the delivery.";
     else if(!online)message=offlineReason.empty()?"Start ATS and load your single-player test profile. The live dispatcher must be installed.":offlineReason;
@@ -406,7 +412,7 @@ void LivePanel::render() {
     else if(formClean)jobDescription="Previous dispatch finished. Choose a new route above.";
     else if(!lastId.empty())jobDescription="Last dispatch: "+lastId+(currentSession?std::string():"\r\nThis dispatch belongs to an earlier game session.");
     else if(catalog)jobDescription=std::to_string(catalog->locations.size())+" ATS city records loaded. Each chosen depot is checked in the running economy before assignment.";
-    if(savedPlan&&!plan.empty()&&!formClean&&!awaiting)jobDescription+="\r\n"+std::string(plan.value("multi_drop",false)?"MULTI-DROP PLAN":planState.rfind("second_",0)==0?"FINAL LEG":"TWO-STOP PLAN")+(currentSession?std::string():" — earlier session; no automatic resume");
+    if(savedPlan&&!plan.empty()&&!formClean&&!awaiting)jobDescription+="\r\n"+std::string(plan.value("multi_drop",false)?"MULTI-DROP PLAN":planState.rfind("second_",0)==0?"FINAL LEG":"TWO-STOP PLAN")+(currentSession?std::string():" — saved from an earlier session");
     if(savedPlan&&!formClean&&plan.value("initial_units",0u))jobDescription+=" | "+tonnes(plan.value("initial_mass_kg",0.0))+" → "+tonnes(plan.value("remaining_mass_kg",0.0));
     if(savedPlan&&plan.value("multi_drop",false)&&!formClean)for(size_t i=0;i<plan.at("drops").size();++i){const auto& drop=plan.at("drops")[i];const auto r=live::parseRoute(drop.at("route"));const auto name=catalog&&catalog->cityNames.count(r.targetCity)?catalog->cityNames.at(r.targetCity):dispatch::displayToken(r.targetCity);jobDescription+="\r\n"+std::to_string(i+1)+". "+name+" | unload "+tonnes(drop.value("unload_units",0u)*plan.value("unit_mass_kg",0.0));}
     if(historyRows)jobDescription+="\r\nJob history: "+std::to_string(historyRows)+" finished jobs.";
@@ -423,6 +429,32 @@ void LivePanel::render() {
     jobDescription+="\r\n"+catalogMessage;
     if(online){const auto profile=currentProfile(status);if(!profile.empty())jobDescription="Welcome, "+profile+"!\r\n"+jobDescription;else jobDescription="Waiting to identify the ATS profile.\r\n"+jobDescription;}
     text(jobText,jobDescription);
+}
+void LivePanel::continueInterruptedPlan() {
+    const auto fresh=bridgeStatus(bridge);
+    if(profileData.empty()||currentProfile(fresh)!=displayedProfile||!pendingCancelId.empty()||fresh.value("build_id",std::string())!=dispatchGame::build)throw std::runtime_error("Wait for the updated plugin and the correct profile before continuing.");
+    const auto saved=live::readJson(profileData/dispatchGame::savedDispatch);
+    if(saved.at("last_request_id")!=lastId||saved.at("session_id")!=lastSession||saved.value("form_cleared_for",std::string())==lastId||!ats::remainingPlanReview(plan,result,fresh,lastId,lastSession,live::utcMs()))throw std::runtime_error("The saved plan or game job changed. Reopen the app before continuing.");
+    const auto id=plan.at("active_request_id").get<std::string>();
+    const auto owner=live::readJson(profileData/"owned_requests"/(id+".json"));
+    if(owner.at("request_id")!=id||owner.at("session_id")!=lastSession)throw std::runtime_error("This profile does not own the saved delivery.");
+    const auto original=live::parseRequest(live::readJson(bridge/"claims"/(lastId+".json")));
+    if(original.session!=lastSession||original.trailer!=fresh.at("trailer").at("signature"))throw std::runtime_error("The original trailer combination must be attached to continue this plan.");
+    const auto confirmationFile=profileData/"confirmed_deliveries"/(lastSession+"-"+id+".json");
+    if(result.at("state")!="delivered"&&!std::filesystem::exists(confirmationFile)) {
+        if(MessageBoxW(parent,L"Did you finish this delivery and receive its payment/results screen in the game?\n\nYes records your confirmation and continues ONLY the remaining stops with the saved cargo quantity. No keeps the plan for review.",L"Continue interrupted delivery plan",MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2)!=IDYES)return;
+        const auto checked=bridgeStatus(bridge);
+        if(currentProfile(checked)!=displayedProfile||checked.at("session_id")!=fresh.at("session_id")||checked.at("context_id")!=fresh.at("context_id")||!ats::remainingPlanReview(plan,result,checked,lastId,lastSession,live::utcMs()))throw std::runtime_error("The game changed during review. Nothing was resumed.");
+        const auto stop=plan.value("multi_drop",false)?plan.at("current_stop").get<unsigned>():1u;
+        const auto count=plan.value("multi_drop",false)?plan.at("stop_count").get<unsigned>():2u;
+        std::filesystem::create_directories(confirmationFile.parent_path());
+        live::writeJson(confirmationFile,{{"receipt",result},{"plan_id",lastId},{"stop",stop},{"stop_count",count},{"confirmation",{{"source","user_confirmed"},{"confirmed_utc_ms",live::utcMs()},{"observed_session_id",fresh.at("session_id")}}}},false);
+        lastHistorySync=0;syncHistory();
+    }
+    const auto& trailer=fresh.at("trailer");
+    if(!trailer.at("connected").get<bool>()||!live::supportedTrailer(trailer))throw std::runtime_error("Attach the original trailer combination before continuing.");
+    const live::Json request={{"protocol",live::protocolVersion},{"plan_id",lastId},{"request_id",id},{"original_session_id",lastSession},{"target_session_id",fresh.at("session_id")},{"context_id",fresh.at("context_id")},{"trailer_signature",trailer.at("signature")},{"driver_completed",true},{"created_utc_ms",live::utcMs()}};
+    live::writeJson(bridge/"resume.json",request,false);sendError="Continuation requested. Return to Drive and remain stopped while the remaining load is restored.";
 }
 bool LivePanel::clearCompletedForm() {
     if(profileData.empty()||!online||currentProfile(bridgeStatus(bridge))!=displayedProfile)throw std::runtime_error("ATS profile changed or could not be identified. Wait for it to load.");
@@ -496,11 +528,11 @@ void LivePanel::pollCancelResult() {
     if(!DeleteFileW((profileData/"cancel_pending.json").c_str())&&GetLastError()!=ERROR_FILE_NOT_FOUND)throw std::runtime_error("Cannot clear pending cancellation marker.");pendingCancelId.clear();
 }
 bool LivePanel::defaultPickupCity() {
-    if(!online||!catalog||!selected[0].empty()||body.empty()||shouldWarnOnClose()||ats::awaitingAcknowledgement(savedPlan,lastId,lastSession,formClearedId,plan,result))return false;
+    if(!online||!catalog||!selected[0].empty()||shouldWarnOnClose()||ats::awaitingAcknowledgement(savedPlan,lastId,lastSession,formClearedId,plan,result))return false;
     const auto position=status.value("truck_position",live::Json());
     if(!position.is_object()||!position.contains("x")||!position["x"].is_number()||!position.contains("z")||!position["z"].is_number())return false;
     const auto city=catalog->nearbyCity(position["x"].get<double>(),position["z"].get<double>(),body);
-    if(city.empty()||catalog->companies(city,body,"",true).empty())return false;
+    if(city.empty())return false;
     selected[0]=city;return true;
 }
 void LivePanel::tick() {
@@ -530,13 +562,15 @@ void LivePanel::tick() {
             cancelMessage=outcome=="game_confirmed"?"Dispatch stopped; ATS confirmed cancellation.":"Dispatch stopped; ATS did not confirm cancellation.";followCancelId.clear();
         }
     }catch(const std::exception&){}
-    if(online&&!savedPlan&&!profileData.empty()&&formClearedId!=lastId&&status.value("build_id",std::string())==dispatchGame::build&&!status.value("resumed_monitoring",false)&&live::utcMs()>lastResumeAttempt+5000&&ats::restartJobCandidate(result,status,lastId,lastSession,live::utcMs()))try {
+    if(online&&!profileData.empty()&&formClearedId!=lastId&&status.value("build_id",std::string())==dispatchGame::build&&!status.value("resumed_monitoring",false)&&live::utcMs()>lastResumeAttempt+5000&&ats::restartJobCandidate(result,status,activeId,lastSession,live::utcMs()))try {
         const auto ownership=live::readJson(profileData/"owned_requests"/(lastId+".json"));
         if(ownership.at("request_id")!=lastId||ownership.at("session_id")!=lastSession||currentProfile(status)!=displayedProfile)throw std::runtime_error("Cannot verify this profile's saved dispatch.");
         const auto& trailer=status.at("trailer");if(!trailer.at("connected").get<bool>()||!live::supportedTrailer(trailer)||trailer.at("signature").get<std::string>().empty())throw std::runtime_error("Waiting for the supported attached trailer combination before resuming tracking.");
-        const live::Json request={{"protocol",live::protocolVersion},{"request_id",lastId},{"original_session_id",lastSession},{"target_session_id",status.at("session_id")},{"context_id",status.at("context_id")},{"trailer_signature",trailer.at("signature")},{"created_utc_ms",live::utcMs()}};
+        live::Json request={{"protocol",live::protocolVersion},{"request_id",activeId},{"original_session_id",lastSession},{"target_session_id",status.at("session_id")},{"context_id",status.at("context_id")},{"trailer_signature",trailer.at("signature")},{"created_utc_ms",live::utcMs()}};
+        if(savedPlan)request["plan_id"]=lastId;
         lastResumeAttempt=live::utcMs();live::writeJson(bridge/"resume.json",request,false);
     }catch(const std::exception&){lastResumeAttempt=live::utcMs();}
+    if(online&&ats::planInCurrentSession(status,lastId,lastSession)&&sendError.rfind("Continuation requested.",0)==0)sendError.clear();
     syncHistory();
     if(online&&!profileData.empty()&&ats::verifiedDeliveryReady(savedPlan,lastId,lastSession,formClearedId,plan,result))try {
         if(!historyError.empty())throw std::runtime_error("Delivery is confirmed, but history could not be saved: "+historyError);
@@ -580,6 +614,7 @@ void LivePanel::send() {
     if(multiDrop){preferredKm=readPreferredKm();body=currentBody;status=fresh;refreshTripChoices();saveTripPreferences();}
     if(!fresh.value("can_queue",false)||!t.value("connected",false)||!live::supportedTrailer(t))throw std::runtime_error("ATS is not ready for another dispatch. Check the trailer and active job.");
     if(!catalog->valid(route(),currentBody))throw std::runtime_error("The selected job is incompatible with the current trailer or company data.");
+    if(savedPlan&&formClearedId!=lastId&&ats::remainingPlanReview(plan,result,fresh,lastId,lastSession,live::utcMs()))throw std::runtime_error("Review and continue the saved plan before starting another dispatch.");
     if(twoStop&&!multiDrop&&(!catalog->valid(finalRoute(),currentBody)||!catalog->alongRoute(selected[0],selected[3],selected[5])))throw std::runtime_error("Choose a first delivery along the route to the final city, with both depots accepting this cargo.");
     live::Request r;r.id=live::uniqueId();r.session=fresh.at("session_id");r.context=fresh.at("context_id");r.trailer=t.at("signature");r.created=live::utcMs();r.expires=r.created+120000;r.route=route();
     r.twoStop=twoStop;if(twoStop){r.finalRoute=finalRoute();r.secondId=live::uniqueId();if(!multiDrop)r.remainingPercent=remainingPercent();}
@@ -632,7 +667,7 @@ bool LivePanel::command(int id,int notification) {
         render();return true;
     }
     if(id==503&&notification==BN_CLICKED){try{requestCancel();}catch(const std::exception& e){sendError=e.what();}render();return true;}
-    if(id==502&&notification==BN_CLICKED){if(reviewPromptPosted)return true;reviewPromptPosted=true;try{clearCompletedForm();}catch(const std::exception& e){sendError=e.what();}reviewPromptPosted=false;render();return true;}
+    if(id==502&&notification==BN_CLICKED){if(reviewPromptPosted)return true;reviewPromptPosted=true;try{if(savedPlan&&formClearedId!=lastId&&ats::remainingPlanReview(plan,result,status,lastId,lastSession,live::utcMs()))continueInterruptedPlan();else clearCompletedForm();}catch(const std::exception& e){sendError=e.what();}reviewPromptPosted=false;render();return true;}
     if(id==407&&notification==EN_CHANGE&&!syncing&&percentEdit&&statusText){sendError.clear();render();return true;}
     if(id>=400&&id<407&&notification==CBN_SELCHANGE&&!syncing){
         const auto i=static_cast<size_t>(id-400);if(twoStop&&!multiDrop&&randomMiddle&&(i==3||i==4))return true;

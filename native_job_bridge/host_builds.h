@@ -20,7 +20,9 @@ inline constexpr HostBuild hostBuilds[]={
     {"3381d583211e9418f6c32964c553877c29a392c473532956123ed8b7c5c89e82",0x371bdf8,0x30b1640,0x371bcc8,0x5c00d0,0x12e770,0x78a700,0x2301560,0x2353268,0x600230,0x6013c0,0x8403d0,0x7bdd00},
     // Full-function/control-flow and independent data-reference proof:
     // research/ats-16222-20261114/native-verification.json.
-    {"63ecae85a070934530d9fd971d4d56e5479f1214d7077b403f79b8981c613e08",0x371be58,0x30b1680,0x371bd28,0x5c0110,0x12e7b0,0x78a730,0x2301560,0x23532f8,0x600260,0x6013f0,0x840400,0x7bdd30}
+    {"63ecae85a070934530d9fd971d4d56e5479f1214d7077b403f79b8981c613e08",0x371be58,0x30b1680,0x371bd28,0x5c0110,0x12e7b0,0x78a730,0x2301560,0x23532f8,0x600260,0x6013f0,0x840400,0x7bdd30},
+    // ATS 1.62.3.2: research/ats-16232-20261218/native-verification.json.
+    {"5b464cd13bfe4a1602de1bb9fdad8ef23f2b7a371ae48e9bfcb3634f326291c0",0x371dff0,0x30b3800,0x371dec0,0x5c0450,0x12e7b0,0x78abd0,0x2303728,0x2355650,0x6005a0,0x601730,0x840bb0,0x7be1d0}
 #endif
 };
 inline uintptr_t registryRva=0,economyRva=0,mainGameRva=0,handlerRva=0,lookupRva=0,acceptRva=0,companyVtableRva=0,cargoOfferVtableRva=0;

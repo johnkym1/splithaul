@@ -377,6 +377,25 @@ in-game verification.** Evidence is in
 `research/crash-20261125/`; build hashes are in `research/build.json`.
 Installation and previous package backup are in `research/visual-fix-20261125/`.
 
+## C15 ACERT 625 conversions — 1.4.0
+
+Both combined mods now include **GT C15 ACERT 625 - Engine Conversion**, selected
+under truck customization > Engine: 18 official ATS diesel truck models and 23
+official ETS2 diesel truck models. Third-party trucks, buses and electric
+vehicles are not included. Existing fitted engines are unchanged.
+
+Based on the 2007 Caterpillar C15 ACERT King of the Hill rating: 625 mechanical
+hp, 2779 Nm (2050 lb-ft), 15.2 litres and 2100 rpm governed speed. The original
+torque curve approximates the published ratings, rather than reproducing a
+measured dyno trace. Native sound and icon references are used. This is a
+custom conversion, not a factory-fitment or authentic-sound claim.
+
+`build_c15_engines.py` builds from the retained 1.3.0/1.3.1 baselines.
+`verify_c15_engines.py` validates output power, sound includes, identifiers and
+preservation of existing package resources. Evidence, full model coverage and
+manufacturer reference are in `research/c15-625-20261130/` and the packages'
+`splithaul_components/c15_625/` directory. In-game checks remain outstanding.
+
 ## Rebuilding
 
 `prepare_sources.py` extracts only the required definitions/models from the

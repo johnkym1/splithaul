@@ -1,12 +1,12 @@
 # Third-party notices
 
-- Optional Elisium physics definitions are by **FABRICA MODELORVM**. The original
-  definitions are retained byte-for-byte inside the combined mod archives,
-  with credits at `splithaul_physics/CREDITS.txt`.
-  [ETS2 Workshop source](https://steamcommunity.com/sharedfiles/filedetails/?id=3129467522)
-  and [ATS Workshop source](https://steamcommunity.com/sharedfiles/filedetails/?id=3133108536).
-  SplitHaul supplies the next-launch controls and the shared fixed gameplay
-  choices; those choices are not presented as the author's ATS recommendations.
+- Garage repairs in GT Telemetry incorporate **Service At Garage** by PicSoul,
+  version 1.3.0, commit `7c62cdfe48d3ccb245b8523f8770c088f94d2e3b`, from
+  https://github.com/PicSoul/service-at-garage (MIT). Source and copyright
+  notices are retained under `native_job_bridge/vendor/service_at_garage`.
+  MinHook and Hacker Disassembler Engine dependency notices are retained there
+  too. Setup installs the full notices as `notices/Service-At-Garage-MIT.txt`
+  and `notices/Service-At-Garage-dependencies.txt`.
 
 - The local map database helper includes Python and the PyInstaller bootloader,
   plus the MIT SII decoder from https://github.com/liam-dong/SII-Decrypt-cpp
@@ -30,7 +30,7 @@ repository.
 
 The optional GT trailer mod archives distributed as release assets (and inside
 Setup) reference SCS game/DLC resources and include modified trailer resources.
-Their manifests credit SCS Software assets. The game and any corresponding DLC
+Each current archive retains an SCS asset notice in `THIRD_PARTY_NOTICES.txt`. The game and any corresponding DLC
 are required; the mods are not standalone replacements for the games.
 
 The combined mod packages include the standard dual-wheel assets from the local

@@ -85,3 +85,17 @@ enable it in Options for the profile being tested. This is a test pre-release.
 Older Dispatch Companion installations need a manual first SplitHaul download
 because their updater cannot follow the renamed repository. SplitHaul 0.3.0
 and newer can find this release through Check for updates.
+
+## Local build 0.3.27 Alpha
+
+Adds four Options buttons to install/reinstall the ATS and ETS2 mod packs and
+DLL sets independently. The bundled ComponentRepair.ps1 checks payload hashes
+and supported game builds, preserves changed-file backups and the installer's
+plugin restore state, and reuses HeavyCargoTraffic.ps1 for mod migration and
+option preservation. The relevant game must be closed. Windows elevation and
+a destination folder picker precede installation; this does not require a new
+download. The repair script is included in the normal payload manifest.
+
+The app uses an approximately 15% smaller layout/text scale. Options groups
+traffic, repair and map database separately; Donate aligns with About.
+Both GT mod packs remain at their existing pinned 1.7.2 versions and names.

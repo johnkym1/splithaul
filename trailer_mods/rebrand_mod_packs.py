@@ -1,4 +1,4 @@
-"""Build renamed 1.7.1 packs from the verified 1.7.0 release, preserving gameplay."""
+"""Build renamed 1.7.2 packs from the verified 1.7.0 release, preserving gameplay."""
 from pathlib import Path
 import hashlib
 import json
@@ -21,22 +21,29 @@ def main():
         files = dict(original)
         name = 'GT ' + ('ETS' if game == 'ETS2' else 'ATS') + ' Mods Pack'
         manifest = files['manifest.sii'].decode('utf-8-sig')
-        manifest = re.sub(r'package_version\s*:\s*"[^"]+"', 'package_version: "1.7.1"', manifest)
+        manifest = re.sub(r'package_version\s*:\s*"[^"]+"', 'package_version: "1.7.2"', manifest)
         manifest = re.sub(r'display_name\s*:\s*"[^"]+"', f'display_name: "{name}"', manifest)
+        manifest = re.sub(r'author\s*:\s*"[^"]+"', 'author: "Grumpyman"', manifest)
         files['manifest.sii'] = manifest.encode()
         description = re.search(r'description_file\s*:\s*"([^"]+)"', manifest)[1]
-        files[description] = (name + '\n\n').encode() + files[description]
+        files[description] = (name + '\n\n').encode() + files[description].replace(b'SCS Software assets; local additions by Grumpyman / Codex.', b'Mod pack by Grumpyman.')
+        files['THIRD_PARTY_NOTICES.txt'] = (
+            'This independent mod pack references SCS Software game and DLC resources and includes modified trailer resources.\n'
+            'Original game resources are by SCS Software. The corresponding game and DLC are required.\n'
+            'SplitHaul and these mod packs are not endorsed by SCS Software.\n'
+            'Component credits and licences remain in splithaul_components/ and splithaul_physics/.\n'
+        ).encode()
         path = ROOT / 'trailer_mods' / (name.replace(' ', '_') + '.scs')
         with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
             for entry, data in sorted(files.items()):
-                info = zipfile.ZipInfo(entry, (2026, 12, 3, 0, 0, 0))
+                info = zipfile.ZipInfo(entry, (2026, 12, 4, 0, 0, 0))
                 info.compress_type = zipfile.ZIP_DEFLATED
                 z.writestr(info, data)
         with zipfile.ZipFile(path) as z:
             assert z.testzip() is None
-            assert set(z.namelist()) == set(original)
+            assert set(z.namelist()) == set(original) | {'THIRD_PARTY_NOTICES.txt'}
             assert all(z.read(n) == data for n, data in original.items() if n not in ('manifest.sii', description))
-        pins.append(dict(game=game.lower(), filename=path.name, version='1.7.1', sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
+        pins.append(dict(game=game.lower(), filename=path.name, version='1.7.2', sha256=hashlib.sha256(path.read_bytes()).hexdigest()))
         print(name + ': all gameplay definitions unchanged')
     (ROOT / 'installer/trailer_mods.json').write_text(json.dumps(pins, indent=2)+'\n')
 

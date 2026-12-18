@@ -1,6 +1,7 @@
 #pragma once
 #include "dispatch_core.h"
 #include "win_text.h"
+#include "../dispatch_shared/garage_settings.h"
 #include <tlhelp32.h>
 #include <shlobj.h>
 
@@ -15,6 +16,8 @@ class HeavyTrafficControls {
     const std::array<const wchar_t*,4> densityNames{L"Off",L"Light",L"Medium",L"Heavy"};
     std::array<HWND,2> checks{};
     std::array<bool,2> available{}, enabled{};
+    std::array<HWND,2> garageChecks{};
+    std::array<bool,2> garageEnabled{true,true};
     std::array<HWND,2> physicsChecks{};
     std::array<bool,2> physicsAvailable{},physicsEnabled{};
     std::array<std::filesystem::path,2> homes{};
@@ -66,14 +69,15 @@ public:
         CoTaskMemFree(docs);
         wchar_t local[32768];const auto localSize=GetEnvironmentVariableW(L"LOCALAPPDATA",local,32768);
         for(size_t i=0;i<2;++i)if(localSize&&localSize<32768)trafficIpc[i]=std::filesystem::path(local)/(i?L"MSDCLiveDispatchETS2":L"MSDCLiveDispatch");
-        heading=make(L"STATIC",L"Traffic and physics · density Off = no AI road traffic",SS_LEFT,0);
+        heading=make(L"STATIC",L"Traffic, physics and garage repairs",SS_LEFT,0);
         for(size_t i=0;i<2;++i){
             densityLabel[i]=make(L"STATIC",i?L"ETS2 density":L"ATS density",SS_LEFT,0);
             densityCombo[i]=make(WC_COMBOBOXW,L"",WS_TABSTOP|CBS_DROPDOWNLIST,i?332:333);
             for(auto name:densityNames)SendMessageW(densityCombo[i],CB_ADDSTRING,0,reinterpret_cast<LPARAM>(name));
             SendMessageW(densityCombo[i],CB_SETCURSEL,3,0);EnableWindow(densityCombo[i],FALSE);
             checks[i]=make(L"BUTTON",i?L"ETS2 heavy-cargo traffic":L"ATS heavy-cargo traffic",WS_TABSTOP|BS_AUTOCHECKBOX,i?331:330);
-            physicsChecks[i]=make(L"BUTTON",i?L"ETS2 Elisium physics (next launch)":L"ATS Elisium physics (next launch)",WS_TABSTOP|BS_AUTOCHECKBOX,i?335:334);
+            physicsChecks[i]=make(L"BUTTON",i?L"ETS2 Real Physics (next launch)":L"ATS Real Physics (next launch)",WS_TABSTOP|BS_AUTOCHECKBOX,i?335:334);
+            garageChecks[i]=make(L"BUTTON",i?L"ETS2 garage repairs (next launch)":L"ATS garage repairs (next launch)",WS_TABSTOP|BS_AUTOCHECKBOX,336+static_cast<int>(i));
             EnableWindow(physicsChecks[i],FALSE);
             help[i]=make(L"STATIC",L"",SS_LEFT,0);
         }
@@ -82,11 +86,11 @@ public:
     void headingFont(HFONT font){SendMessageW(heading,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);}
     void layout(int width,UINT dpi){
         auto place=[dpi](HWND h,int x,int y,int w,int height){MoveWindow(h,MulDiv(x,static_cast<int>(dpi),96),MulDiv(y,static_cast<int>(dpi),96),MulDiv(w,static_cast<int>(dpi),96),MulDiv(height,static_cast<int>(dpi),96),TRUE);};
-        const int col=(width-100)/2;place(heading,44,626,width-88,26);
+        const int col=(width-100)/2;place(heading,44,396,width-88,26);
         for(size_t i=0;i<2;++i){
             const int x=i?56+col:44;
-            place(densityLabel[i],x,664,112,26);place(densityCombo[i],x+116,658,(std::min)(180,col-128),160);
-            place(checks[i],x,694,col,28);place(physicsChecks[i],x,724,col,28);place(help[i],x,754,col-12,22);
+            place(densityLabel[i],x,430,112,26);place(densityCombo[i],x+116,424,(std::min)(180,col-128),160);
+            place(checks[i],x,460,col,28);place(physicsChecks[i],x,488,col,28);place(garageChecks[i],x,516,col,28);place(help[i],x,546,col-12,18);
         }
     }
     void refresh(){
@@ -103,12 +107,15 @@ public:
         }
         lastTrafficPoll=0;poll();
     }
-    void show(bool value){visible=value;ShowWindow(heading,value?SW_SHOW:SW_HIDE);for(size_t i=0;i<2;++i)for(auto h:{help[i],densityLabel[i],densityCombo[i],checks[i],physicsChecks[i]})ShowWindow(h,value?SW_SHOW:SW_HIDE);if(value)refresh();}
+    void show(bool value){visible=value;ShowWindow(heading,value?SW_SHOW:SW_HIDE);for(size_t i=0;i<2;++i)for(auto h:{help[i],densityLabel[i],densityCombo[i],checks[i],physicsChecks[i],garageChecks[i]})ShowWindow(h,value?SW_SHOW:SW_HIDE);if(value)refresh();}
     void poll(){
         if(!visible)return;
         const auto now=GetTickCount64();if(lastTrafficPoll&&now-lastTrafficPoll<500)return;lastTrafficPoll=now;
         for(size_t i=0;i<2;++i){
             const bool closed=gameClosed(i);
+            garageEnabled[i]=garageSettings::enabled(trafficIpc[i]);
+            SendMessageW(garageChecks[i],BM_SETCHECK,garageEnabled[i]?BST_CHECKED:BST_UNCHECKED,0);
+            EnableWindow(garageChecks[i],closed&&!trafficIpc[i].empty());
             EnableWindow(checks[i],available[i]&&closed);
             EnableWindow(physicsChecks[i],physicsAvailable[i]&&closed);
             EnableWindow(densityCombo[i],densityAvailable[i]&&(closed||densityLive[i]));
@@ -135,11 +142,20 @@ public:
         }
     }
     bool command(int id,int notice){
+        if((id==336||id==337)&&notice==BN_CLICKED){
+            const size_t game=static_cast<size_t>(id-336);
+            const bool next=SendMessageW(garageChecks[game],BM_GETCHECK,0,0)==BST_CHECKED;
+            try{
+                if(!gameClosed(game))throw std::runtime_error("Close the relevant game before changing garage repairs. Applies next launch.");
+                garageSettings::save(trafficIpc[game],next);garageEnabled[game]=next;
+            }catch(...){SendMessageW(garageChecks[game],BM_SETCHECK,garageEnabled[game]?BST_CHECKED:BST_UNCHECKED,0);throw;}
+            return true;
+        }
         if((id==334||id==335)&&notice==BN_CLICKED){
             const size_t game=static_cast<size_t>(id-334);
             const bool next=SendMessageW(physicsChecks[game],BM_GETCHECK,0,0)==BST_CHECKED;
             try{
-                if(!physicsAvailable[game]||!gameClosed(game))throw std::runtime_error("Close the relevant game before changing Elisium physics. The full preset applies next launch.");
+                if(!physicsAvailable[game]||!gameClosed(game))throw std::runtime_error("Close the relevant game before changing Real Physics. The full preset applies next launch.");
                 EnableWindow(physicsChecks[game],FALSE);
                 const auto data=run(game,L"Physics",next);
                 if(data.at("physics_enabled").get<bool>()!=next)throw std::runtime_error("Physics setting was not verified.");

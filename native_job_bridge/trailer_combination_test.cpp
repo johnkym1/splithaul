@@ -18,7 +18,9 @@ struct FixturePart {
     }
 };
 int main(){try {
-    const auto& layout=trailerLayouts[dispatchGame::isETS2()?1:0];std::vector<unsigned char> image(0x3000000);imageBase=ptr(image);
+    for(const auto& layout:trailerLayouts){
+    if(!selectHost(layout.hash))continue;
+    std::vector<unsigned char> image(0x3000000);imageBase=ptr(image);
     check(selectHost(layout.hash),"Host pin missing");
     auto field=[&](uintptr_t r,uintptr_t off,uintptr_t type,const char* name){put(image,r,off);put(image,r+8,type);put(image,r+24,reinterpret_cast<uintptr_t>(name));};
     field(layout.slave,0x1b8,61,"slave_trailer");field(layout.accessories,0x10,62,"accessories");field(layout.path,0x10,1,"data_path");field(layout.definition,0x1a0,65,"trailer_definition");
@@ -64,5 +66,7 @@ int main(){try {
     image[capacityRva]=0;check(maximumForRoute(o,unitKg,true)==0,"Full capacity bypassed native layout pin");
     activeHostHash="unknown";check(!read().known,"Unpinned native layout accepted");
     check(!live::supportedTrailer(live::Json{{"chain_type","single"}}),"Old plugin bypassed physical verification");
-    std::cout<<"PASS: "<<checks<<" "<<dispatchGame::id<<" trailer-combination checks.\n";return 0;
+    }
+    check(checks>0,"No matching trailer layout was tested");
+    std::cout<<"PASS: "<<checks<<" "<<dispatchGame::id<<" trailer-combination checks across all supported layouts.\n";return 0;
 }catch(const std::exception& ex){std::cerr<<ex.what()<<'\n';return 1;}}

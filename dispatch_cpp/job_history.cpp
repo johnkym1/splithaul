@@ -146,7 +146,7 @@ HistoryExport exportJobHistory(const live::fs::path& project,const live::fs::pat
         if(!file.is_regular_file()||file.path().extension()!=L".json")continue;
         const auto saved=live::readJson(file.path());const auto& receipt=saved.at("receipt");const auto id=receipt.at("request_id").get<std::string>(),session=receipt.at("session_id").get<std::string>(),plan=saved.value("plan_id",std::string());const auto stop=saved.value("stop",0u);
         if(file.path().stem()!=live::fs::path(session+"-"+id))throw std::runtime_error("Driver-confirmed delivery filename does not match its identity.");
-        if(!plan.empty()&&live::requestId(plan)&&stop>=2&&stop<=live::maximumStops)legs[id]={plan,session,stop,stop};
+        if(!plan.empty()&&live::requestId(plan)&&stop>=1&&stop<=live::maximumStops)legs[id]={plan,session,stop,saved.value("stop_count",stop)};
         candidates.push_back({true,receipt,saved.at("confirmation")});
     }
     std::map<std::pair<std::string,std::string>,Row> rows;

@@ -200,7 +200,7 @@ function PhysicsMetadata([string]$path){
 }
 function ConfigurePhysics([string]$path,[bool]$on){
     $meta=PhysicsMetadata $path
-    if(!$meta){throw 'Install the updated GT mod to use Elisium physics.'}
+    if(!$meta){throw 'Install the updated GT mod to use Real Physics.'}
     if($meta.enabled -eq $on){return}
     $zip=[IO.Compression.ZipFile]::Open($path,[IO.Compression.ZipArchiveMode]::Update)
     try{
@@ -384,7 +384,7 @@ try {
         if(!$meta){throw 'Install the current GT mod before changing heavy-cargo traffic.'}
         $enabled=if($Action -in @('Traffic','Physics')){$meta.enabled}else{$State -eq 'On'};$inputPath=$target
         if($Action -eq 'Physics'){
-            if(!$physics){throw 'Install the updated GT mod to use Elisium physics.'}
+            if(!$physics){throw 'Install the updated GT mod to use Real Physics.'}
             $physicsOn=$State -eq 'On'
         }
         if($Action -eq 'Traffic'){
@@ -489,3 +489,4 @@ try {
     Reply @{ok=$false;error=$_.Exception.Message}
     exit 1
 }
+

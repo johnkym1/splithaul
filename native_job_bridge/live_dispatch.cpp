@@ -31,6 +31,7 @@ static uintptr_t imageBase=0;
 static bool disabled=false,nativeFault=false;
 #include "host_builds.h"
 #include "native_calls.h"
+#include "pickup_marker.h"
 #include "native_traffic.h"
 #include "native_trailers.h"
 #ifdef GT_ENABLE_EXPERIMENTAL_CANCELLATION
@@ -39,6 +40,8 @@ static bool disabled=false,nativeFault=false;
 #endif
 #include "native_capacity.h"
 #include "app_hotkey.h"
+#include "../dispatch_cpp/plan_recovery.h"
+#include "garage_repairs.h"
 
 namespace fs=std::filesystem;
 using live::Json;
@@ -50,6 +53,7 @@ static bool ignitionOn=false;
 static live::MenuSnapshot menuSnapshot;
 static bool driving=false,jobSeen=false,carSeen=false,busSeen=false,carActive=false,busActive=false;
 static bool awaiting=false,monitoring=false;
+static PickupMarkerWait markerWait;
 static bool resumedTracking=false;
 static float speed=0;
 static live::Job job;
@@ -64,6 +68,19 @@ static float navigationDistance=0;
 static ULONGLONG lastNavigationDistance=0;
 static double truckX=0,truckZ=0;
 static ULONGLONG lastPosition=0;
+static Json pausedPosition;
+static std::string pausedPositionContext;
+static void pausePosition(const std::string& token,ULONGLONG now) {
+    pausedPosition=Json();pausedPositionContext.clear();
+    if(!token.empty()&&lastPosition&&now>=lastPosition&&now-lastPosition<2000) {
+        pausedPosition={{"x",truckX},{"z",truckZ}};pausedPositionContext=token;
+    }
+}
+static Json pickupPosition(const std::string& token,ULONGLONG now) {
+    if(token.empty()||token!=pausedPositionContext){pausedPosition=Json();pausedPositionContext.clear();}
+    if(lastPosition&&now>=lastPosition&&now-lastPosition<2000)return {{"x",truckX},{"z",truckZ}};
+    return !driving?pausedPosition:Json();
+}
 static unsigned beforeRevision=0;
 static uint32_t expectedUnits=0,routeMaximumUnits=0;
 static float expectedUnitKg=0;
@@ -170,9 +187,9 @@ static bool createOffer(uintptr_t registry,const live::Route& r) {
     NativeParsedInput args={};args.data=tokens;args.count=5;return createOfferCall(registry,&args);
 }
 static void setState(const std::string& next) {if(state==next)return;state=next;log(("[GT_TELEMETRY] "+state).c_str());}
-static void saveChain() {if(chain.enabled())live::writeJson(folder/"plans"/(chain.first.id+".json"),chain.json(session));}
+static void saveChain() {if(chain.enabled()){auto saved=chain.json(chain.first.session);saved["observed_session_id"]=session;live::writeJson(folder/"plans"/(chain.first.id+".json"),saved);}}
 static void result(const live::Request& r,const std::string& phase,const std::string& message,const Json& extra=Json::object()) {
-    Json value={{"protocol",live::protocolVersion},{"request_id",r.id},{"session_id",resumedTracking?r.session:session},{"state",phase},{"message",message},{"updated_utc_ms",live::utcMs()},{"route",live::routeJson(r.route)},{"job",job.json()}};
+    Json value={{"protocol",live::protocolVersion},{"request_id",r.id},{"session_id",chain.enabled()&&r.id==chain.currentId?chain.first.session:resumedTracking?r.session:session},{"state",phase},{"message",message},{"updated_utc_ms",live::utcMs()},{"route",live::routeJson(r.route)},{"job",job.json()}};
     value["load_policy"]=r.fullCapacity?"trailer_capacity":"maximum_whole_units";
     if(resumedTracking)value["observed_session_id"]=session;
     if(r.id==working.id)value["payload"]={{"expected_units",expectedUnits},{"unit_mass_kg",expectedUnitKg},{"expected_mass_kg",double(expectedUnits)*expectedUnitKg},{"route_maximum_units",routeMaximumUnits}};
@@ -218,9 +235,9 @@ static void publish() {
 #ifdef GT_ENABLE_EXPERIMENTAL_CANCELLATION
     cancellationInFlight=!pendingCancelId.empty();
 #endif
-    const bool canQueue=!cancellationInFlight&&!disabled&&!chain.active()&&!awaiting&&!monitoring&&!job.active&&!carActive&&!busActive&&jobSeen&&carSeen&&busSeen&&trailer.connected&&trailer.supported()&&!trailer.signature().empty()&&world&&!fs::exists(folder/"request.json");
+    const bool canQueue=!markerWait.pending&&!cancellationInFlight&&!disabled&&!chain.active()&&!awaiting&&!monitoring&&!job.active&&!carActive&&!busActive&&jobSeen&&carSeen&&busSeen&&trailer.connected&&trailer.supported()&&!trailer.signature().empty()&&world&&!fs::exists(folder/"request.json");
     Json value={{"protocol",live::protocolVersion},{"game",dispatchGame::id},{"online",true},{"pid",GetCurrentProcessId()},{"session_id",session},{"updated_utc_ms",live::utcMs()},{"state",state},{"context_id",token},{"can_queue",canQueue},{"disabled",disabled},{"driving",driving},{"trailer",trailer.json()},{"job",job.json()},{"last_request_id",lastId},{"last_progress",lastProgress},{"awaiting_confirmation",awaiting},{"host_sha256",activeHostHash?activeHostHash:""},{"plugin","GT_Telemetry.dll"}};
-    value["full_capacity_supported"]=true;value["build_id"]=dispatchGame::build;value["resumed_monitoring"]=resumedTracking&&monitoring;value["app_launcher"]=appHotkey::status();value["navigation"]=navigationStatus();value["trailer_capacity"]=world?capacityJson(o):Json{{"available",false}};if(chain.enabled())value["plan"]=chain.json(session);
+    value["full_capacity_supported"]=true;value["build_id"]=dispatchGame::build;value["resumed_monitoring"]=resumedTracking&&monitoring;value["app_launcher"]=appHotkey::status();value["navigation"]=navigationStatus();value["trailer_capacity"]=world?capacityJson(o):Json{{"available",false}};if(chain.enabled())value["plan"]=chain.json(chain.first.session);
     value["menu_snapshot"]={{"captured",menuSnapshot.captured},{"speed_mps",menuSnapshot.speedKnown?Json(menuSnapshot.speedMps):Json(nullptr)},{"stopped",menuSnapshot.stopped()},{"ignition_on",menuSnapshot.ignitionKnown?Json(menuSnapshot.ignitionOn):Json(nullptr)}};
 #ifdef GT_ENABLE_EXPERIMENTAL_CANCELLATION
     value["experimental_cancel_available"]=!disabled&&!nativeFault&&cancellationCodeMatches();
@@ -229,13 +246,13 @@ static void publish() {
     value["cancel_target_token"]=world?cancellationTarget(o.player):std::string();
     value["car_job_active"]=carSeen&&carActive;value["bus_job_active"]=busSeen&&busActive;
 #endif
-    value["truck_position"]=lastPosition&&GetTickCount64()-lastPosition<2000?Json{{"x",truckX},{"z",truckZ}}:Json(nullptr);
+    value["truck_position"]=pickupPosition(token,GetTickCount64());
     value["speed_mps"]=lastSpeed&&GetTickCount64()-lastSpeed<2000&&std::isfinite(speed)?Json(speed):Json(nullptr);live::writeJson(folder/"status.json",value);
 }
 static bool claim(const fs::path& incoming,const std::string& id) {
     const bool claimed=live::claimOnce(incoming,folder,id);if(!claimed)setState("duplicate_request_ignored");return claimed;
 }
-static void executeClaimed(uintptr_t registry,const live::Request& r,bool carried=false) {
+static void executeClaimed(uintptr_t registry,const live::Request& r,bool carried=false,bool markerPrepared=false) {
     const auto now=GetTickCount64();resumedTracking=false;working=r;pickupNavigation={};carryMode=carried;carryPending=carryConfirming=false;expectedUnits=routeMaximumUnits=0;expectedUnitKg=0;
     if(!carried){chain.start(r);saveChain();}
     result(r,"executing","Request claimed. Checking the live economy and trailer.");
@@ -243,6 +260,13 @@ static void executeClaimed(uintptr_t registry,const live::Request& r,bool carrie
     if(reason){result(r,"rejected",reason);return;}
     if(r.twoStop){Objects finalObjects;reason=findObjects(finalObjects,r.finalRoute);if(reason){result(r,"rejected",std::string("Final delivery: ")+reason);return;}}
     if(context(o)!=r.context||trailer.signature()!=r.trailer){result(r,"rejected","The selected vehicle, trailer combination or profile changed.");return;}
+    if(dispatchGame::isETS2()&&!markerPrepared) {
+        if(!preparePickupMarker(o.player)){result(r,"rejected","The game's loading marker could not be prepared. No job was assigned.");return;}
+        markerWait.start(now,carried);
+        result(r,"executing","Preparing the game's loading marker. Keep the truck stopped.");
+        setState("waiting_pickup_marker_model");return;
+    }
+    if(!pickupMarkerReady(o.player)){result(r,"rejected","The game's loading marker model is unavailable. No job was assigned; reload the profile before trying again.");return;}
     routeMaximumUnits=maximumForRoute(o,expectedUnitKg,r.fullCapacity);
     if(!routeMaximumUnits){result(r,"rejected","The maximum cargo load could not be verified for this trailer and route.");return;}
     expectedUnits=carried?chain.carriedUnits():routeMaximumUnits;
@@ -272,12 +296,29 @@ static void executeClaimed(uintptr_t registry,const live::Request& r,bool carrie
     Objects checked;reason=findObjects(checked,r.route);
     if(reason||context(checked)!=r.context||trailer.signature()!=r.trailer||checked.definition!=o.definition||checked.cargo!=o.cargo||checked.source!=o.source||checked.target!=o.target||!bodyCompatible(checked)){result(r,"failed","Game state changed after offer creation. No assignment was attempted.");return;}
     uintptr_t table=0;uint32_t originalUnits=0;
+    if(!pickupMarkerReady(checked.player)){result(r,"rejected","The game's loading marker became unavailable. No assignment was attempted.");return;}
     if(!word(selected,table)||table!=imageBase+cargoOfferVtableRva||!readMemory(selected+0xcc,&originalUnits,4)||!originalUnits||originalUnits>1000000||!setOfferUnits(selected,expectedUnits,float(expectedUnits)/routeMaximumUnits)){result(r,"uncertain","Cargo quantity could not be set safely. No assignment retry.");disabled=true;return;}
     uint32_t checkedUnits=0;if(!readMemory(selected+0xcc,&checkedUnits,4)||checkedUnits!=expectedUnits){result(r,"uncertain","Cargo quantity verification failed. No assignment attempted.");disabled=true;return;}
     log(("[GT_TELEMETRY] PAYLOAD "+r.id+" units="+std::to_string(expectedUnits)+" mass_kg="+std::to_string(double(expectedUnits)*expectedUnitKg)+" route_max_units="+std::to_string(routeMaximumUnits)).c_str());
     beforeRevision=job.revision;
     if(!acceptOffer(o.economy,o.source,selected)){result(r,nativeFault?"uncertain":"failed","The native acceptance call failed. No automatic retry.");if(nativeFault)disabled=true;return;}
     awaiting=true;deadline=now+15000;setState("waiting_fresh_assignment_telemetry");
+}
+static void continueMarkerPreparation(uintptr_t registry) {
+    if(!markerWait.pending)return;
+    Objects o;const auto now=GetTickCount64();
+    const char* reason=findObjects(o,working.route);
+    if(disabled||nativeFault||reason||context(o)!=working.context||trailer.signature()!=working.trailer||job.active||carActive||busActive) {
+        markerWait.clear();result(working,"rejected","Game state changed while preparing the loading marker. No job was assigned.");return;
+    }
+    if(markerWait.expired(now)||live::utcMs()>working.expires) {
+        markerWait.clear();result(working,"rejected","The game's loading marker did not become ready. No job was assigned; reload the profile before trying again.");return;
+    }
+    if(!driving||!lastSpeed||now-lastSpeed>2000||!std::isfinite(speed)||std::fabs(speed)>0.1f
+        ||!lastTrailer||now-lastTrailer>2000||!trailer.connected||!trailer.supported()||!pickupMarkerReady(o.player))return;
+    const bool carried=markerWait.carried;const auto request=working;markerWait.clear();
+    log("[GT_TELEMETRY] Pickup marker geometry ready before acceptance.");
+    executeClaimed(registry,request,carried,true);
 }
 static void tryHandoff(uintptr_t registry) {
     if(chain.state!="waiting_handoff")return;
@@ -306,13 +347,21 @@ static void pollRequest(uintptr_t registry) {
     try{r=live::parseRequest(live::readJson(incoming,32768));}catch(const std::exception&){const auto id=live::uniqueId();if(claim(incoming,id)){setState("invalid_request_rejected");}return;}
     Objects basic;const bool world=basicObjects(basic);
     if(!live::currentRequest(r,session,world?context(basic):"",trailer.signature(),live::utcMs())){if(claim(incoming,r.id))result(r,"rejected","Request expired, or the game/profile/trailer changed. Select and dispatch again.");return;}
-    if(disabled||chain.active()||awaiting||monitoring||job.active||carActive||busActive){if(claim(incoming,r.id))result(r,"rejected","A job or two-stop plan is already active, or this session is disabled.");return;}
+    if(markerWait.pending||disabled||chain.active()||awaiting||monitoring||job.active||carActive||busActive){if(claim(incoming,r.id))result(r,"rejected","A job or two-stop plan is already active, or this session is disabled.");return;}
     if(!jobSeen||!carSeen||!busSeen){setState("waiting_job_configurations");return;}
     const auto now=GetTickCount64();
     if(!driving||!lastSpeed||now-lastSpeed>2000||!std::isfinite(speed)||std::fabs(speed)>0.1f){setState("request_waiting_stationary_driving");return;}
     if(!lastTrailer||now-lastTrailer>2000||!trailer.connected||!trailer.supported()){setState("request_waiting_supported_attached_combination");return;}
     if(!claim(incoming,r.id))return;
     executeClaimed(registry,r);
+}
+static fs::path recoveryProfile() {
+    dispatchLauncher::Paths paths;if(!dispatchLauncher::registered(paths))throw std::runtime_error("App data location unavailable.");
+    PWSTR documents=nullptr;if(FAILED(SHGetKnownFolderPath(FOLDERID_Documents,0,nullptr,&documents)))throw std::runtime_error("Documents unavailable.");
+    const auto path=fs::path(documents)/dispatchGame::documents/L"game.log.txt";CoTaskMemFree(documents);
+    std::ifstream stream(path,std::ios::binary);const std::string content{std::istreambuf_iterator<char>(stream),std::istreambuf_iterator<char>()};
+    const auto profile=ats::selectedProfileFromLog(content);if(profile.empty())throw std::runtime_error("Current profile is unknown.");
+    return paths.project/dispatchGame::profiles/ats::profileFolderId(profile);
 }
 static void pollResume() {
     const auto incoming=folder/"resume.json";if(!fs::exists(incoming))return;
@@ -322,43 +371,76 @@ static void pollResume() {
         const auto request=live::readJson(consumed,8192);const auto now=live::utcMs();
         const auto id=request.at("request_id").get<std::string>(),original=request.at("original_session_id").get<std::string>();
         const auto created=request.at("created_utc_ms").get<uint64_t>();
-        if(request.at("protocol")!=live::protocolVersion||request.at("target_session_id")!=session||!live::requestId(id)||!live::requestId(original)||created>now+5000||now>created+10000||disabled||awaiting||monitoring||chain.active()||carActive||busActive||!jobSeen)return;
+        if(request.at("protocol")!=live::protocolVersion||request.at("target_session_id")!=session||!live::requestId(id)||!live::requestId(original)||original==session||created>now+5000||now>created+10000||disabled||awaiting||monitoring||chain.active()||carActive||busActive||!jobSeen||markerWait.pending)return;
         Objects o;if(!basicObjects(o)||request.at("context_id")!=context(o)||request.at("trailer_signature")!=trailer.signature()||!trailer.connected||!trailer.supported())return;
         const auto previous=live::readJson(folder/"results"/(id+".json"));
-        const auto claim=live::parseRequest(live::readJson(folder/"claims"/(id+".json")));
-        if(claim.twoStop||claim.id!=id||claim.session!=original||claim.trailer!=trailer.signature()||live::routeJson(claim.route)!=previous.at("route"))return;
-        const Json current={{"protocol",live::protocolVersion},{"game",dispatchGame::id},{"online",true},{"session_id",session},{"updated_utc_ms",now},{"job",job.json()}};
+        const auto planId=request.value("plan_id",std::string());
+        if(!planId.empty()&&!live::requestId(planId))return;
+        const auto profile=recoveryProfile();const auto saved=live::readJson(profile/dispatchGame::savedDispatch);
+        const auto owner=live::readJson(profile/"owned_requests"/(id+".json"));
+        if(owner.at("request_id")!=id||owner.at("session_id")!=original||saved.at("session_id")!=original||saved.at("last_request_id")!=(planId.empty()?id:planId)||saved.value("form_cleared_for",std::string())==saved.at("last_request_id"))return;
+        const auto claim=live::parseRequest(live::readJson(folder/"claims"/((planId.empty()?id:planId)+".json")));
+        if(claim.id!=(planId.empty()?id:planId)||claim.session!=original||claim.trailer!=trailer.signature())return;
+        const Json current={{"protocol",live::protocolVersion},{"game",dispatchGame::id},{"online",true},{"session_id",session},{"updated_utc_ms",now},{"job",job.json()},{"can_queue",!job.active&&!carActive&&!busActive}};
+        live::TwoStopRun restored;
+        if(!planId.empty()) {
+            const auto savedPlan=live::readJson(folder/"plans"/(planId+".json"));restored.restore(claim,savedPlan);
+            if(restored.currentId!=id||previous.at("route")!=live::routeJson(restored.currentRoute()))return;
+            const auto plannedUnits=restored.first.multiDrop()?live::multiDropRemaining(restored.firstUnits,static_cast<unsigned>(restored.stopCount()),static_cast<unsigned>(restored.dropIndex)):(restored.dropIndex?restored.finalUnits:restored.firstUnits);
+            if(previous.at("payload").at("expected_units")!=plannedUnits||std::fabs(previous.at("payload").at("unit_mass_kg").get<double>()-restored.unitMassKg)>0.01)return;
+            restored.first.context=context(o);
+            const bool completed=request.value("driver_completed",false);
+            if(completed||savedPlan.at("state")=="waiting_handoff") {
+                if(!ats::remainingPlanReview(savedPlan,previous,current,planId,original,now))return;
+                if(previous.at("state")!="delivered") {
+                    if(!completed)return;
+                    const auto confirmation=live::readJson(profile/"confirmed_deliveries"/(original+"-"+id+".json"));
+                    if(confirmation.at("receipt")!=previous||confirmation.at("confirmation").at("source")!="user_confirmed"||confirmation.at("plan_id")!=planId)return;
+                }
+                if(restored.state!="waiting_handoff"&&!restored.delivered(id))return;
+                // The existing handoff path checks all native job slots, current
+                // trailer/context, stationary Drive, capacity and durable ID.
+                if(fs::exists(folder/"claims"/(restored.nextId()+".json")))return;
+                chain=restored;saveChain();setState("restored_plan_waiting_handoff");return;
+            }
+        }else if(claim.twoStop||live::routeJson(claim.route)!=previous.at("route"))return;
         if(!ats::restartJobCandidate(previous,current,id,original,now))return;
         const auto payload=previous.at("payload");const auto units=payload.at("expected_units").get<uint32_t>();const auto unitKg=payload.at("unit_mass_kg").get<float>();
         if(!units||!std::isfinite(unitKg)||unitKg<=0||!job.payloadMatches(units,unitKg))return;
+        if(restored.enabled()) {
+            const auto plannedUnits=restored.first.multiDrop()?live::multiDropRemaining(restored.firstUnits,static_cast<unsigned>(restored.stopCount()),static_cast<unsigned>(restored.dropIndex)):(restored.dropIndex?restored.finalUnits:restored.firstUnits);
+            if(plannedUnits!=units||std::fabs(restored.unitMassKg-unitKg)>0.01)return;
+        }
         working={};working.id=id;working.session=original;working.route=live::parseRoute(previous.at("route"));working.context=context(o);working.trailer=trailer.signature();
-        expectedUnits=units;expectedUnitKg=unitKg;routeMaximumUnits=payload.value("route_maximum_units",units);pickupNavigation={};carryMode=carryPending=carryConfirming=false;chain={};endedAt=0;resumedTracking=true;monitoring=true;
-        result(working,job.loadedKnown&&job.loaded?"loaded":"assigned","Tracking resumed for the matching job after game restart.");setState("resumed_job_monitoring");
+        expectedUnits=units;expectedUnitKg=unitKg;routeMaximumUnits=payload.value("route_maximum_units",units);pickupNavigation={};carryMode=carryPending=carryConfirming=false;chain=restored;endedAt=0;resumedTracking=true;monitoring=true;saveChain();
+        result(working,job.loadedKnown&&job.loaded?"loaded":"assigned","Tracking and remaining stops restored after game restart.");setState("resumed_job_monitoring");
         log(("[GT_TELEMETRY] RESUMED_MONITORING "+id).c_str());
     }catch(const std::exception& ex){log((std::string("[GT_TELEMETRY] Resume rejected: ")+ex.what()).c_str());}
 }
 static void openForRecoveredJob() {
     const auto now=GetTickCount64();
-    if(!driving||!jobSeen||!job.active||monitoring||awaiting||disabled||!lastSpeed||now-lastSpeed>2000||!std::isfinite(speed)||std::fabs(speed)>0.1f||!lastTrailer||now-lastTrailer>2000||!trailer.connected||!trailer.supported()||trailer.signature().empty()||now-lastAutoOpenCheck<5000)return;
+    if(!driving||!jobSeen||monitoring||awaiting||disabled||chain.active()||!lastTrailer||now-lastTrailer>2000||!trailer.connected||!trailer.supported()||trailer.signature().empty()||now-lastAutoOpenCheck<1000)return;
     lastAutoOpenCheck=now;
     try {
-        dispatchLauncher::Paths paths;if(!dispatchLauncher::registered(paths))return;
-        PWSTR documents=nullptr;if(FAILED(SHGetKnownFolderPath(FOLDERID_Documents,0,nullptr,&documents)))return;
-        const auto logPath=fs::path(documents)/dispatchGame::documents/L"game.log.txt";CoTaskMemFree(documents);
-        std::ifstream stream(logPath,std::ios::binary|std::ios::ate);if(!stream)return;const auto size=stream.tellg();if(size<=0||size>std::streamoff(32*1024*1024))return;
-        std::string content(static_cast<size_t>(size),'\0');stream.seekg(0);if(!stream.read(content.data(),size))return;
-        const auto profile=ats::selectedProfileFromLog(content);if(profile.empty())return;
-        const auto profileDir=paths.project/dispatchGame::profiles/ats::profileFolderId(profile);
-        const auto saved=live::readJson(profileDir/dispatchGame::savedDispatch);
-        const auto id=saved.at("last_request_id").get<std::string>(),original=saved.at("session_id").get<std::string>();
-        if(!live::requestId(id)||!live::requestId(original)||saved.value("two_stop",false)||saved.value("form_cleared_for",std::string())==id||autoOpenedRequest==id)return;
-        const auto owner=live::readJson(profileDir/"owned_requests"/(id+".json"));if(owner.at("request_id")!=id||owner.at("session_id")!=original)return;
-        const auto claim=live::parseRequest(live::readJson(folder/"claims"/(id+".json")));if(claim.twoStop||claim.id!=id||claim.session!=original||claim.trailer!=trailer.signature())return;
+        const auto profile=recoveryProfile();const auto saved=live::readJson(profile/dispatchGame::savedDispatch);
+        const auto planId=saved.at("last_request_id").get<std::string>(),original=saved.at("session_id").get<std::string>();
+        if(!live::requestId(planId)||!live::requestId(original)||original==session||saved.value("form_cleared_for",std::string())==planId)return;
+        std::string id=planId;Json plan=Json::object();
+        if(saved.value("two_stop",false)){plan=live::readJson(folder/"plans"/(planId+".json"));id=plan.at("active_request_id").get<std::string>();}
+        if(!live::requestId(id))return;
         const auto receipt=live::readJson(folder/"results"/(id+".json"));
-        const Json current={{"protocol",live::protocolVersion},{"game",dispatchGame::id},{"online",true},{"session_id",session},{"updated_utc_ms",live::utcMs()},{"job",job.json()}};
-        if(live::routeJson(claim.route)!=receipt.at("route")||!ats::restartJobCandidate(receipt,current,id,original,live::utcMs()))return;
-        if(appHotkey::requestRecovered()){autoOpenedRequest=id;log(("[GT_TELEMETRY] Recovered job detected; opening SplitHaul: "+id).c_str());}
-    }catch(const std::exception&){/* A missing or ambiguous saved dispatch is not a recovered job. */}
+        const Json current={{"protocol",live::protocolVersion},{"game",dispatchGame::id},{"online",true},{"session_id",session},{"updated_utc_ms",live::utcMs()},{"job",job.json()},{"can_queue",!job.active&&!carActive&&!busActive}};
+        const bool active=ats::restartJobCandidate(receipt,current,id,original,live::utcMs());
+        const bool handoff=!plan.empty()&&plan.at("state")=="waiting_handoff"&&receipt.at("state")=="delivered"&&ats::remainingPlanReview(plan,receipt,current,planId,original,live::utcMs());
+        if(!active&&!handoff)return;
+        Objects o;if(!basicObjects(o))return;
+        Json request={{"protocol",live::protocolVersion},{"request_id",id},{"original_session_id",original},{"target_session_id",session},{"context_id",context(o)},{"trailer_signature",trailer.signature()},{"created_utc_ms",live::utcMs()}};
+        if(!plan.empty())request["plan_id"]=planId;
+        if(!fs::exists(folder/"resume.json"))live::writeJson(folder/"resume.json",request,false);
+        // Recover tracking in the plugin itself; opening the app is optional.
+        pollResume();
+        if((monitoring||chain.active())&&autoOpenedRequest!=id&&lastSpeed&&now-lastSpeed<2000&&std::isfinite(speed)&&std::fabs(speed)<=0.1f&&appHotkey::requestRecovered())autoOpenedRequest=id;
+    }catch(const std::exception&){/* Missing or ambiguous evidence never replays an assignment. */}
 }
 static void carryFailure(const std::string& why) {
     carryPending=carryConfirming=false;disabled=true;result(working,"uncertain",why);setState("disabled_uncertain_handoff");
@@ -445,7 +527,8 @@ static void pollCancel() {
     // claimed request can never be retried by the normal dispatch path.
     live::stopQueuedWork(folder);
     if(chain.active()){chain.stop("Plan stopped at the driver's request.");saveChain();}
-    awaiting=false;carryPending=carryConfirming=false;pickupNavigation={};
+    if(markerWait.pending)result(working,"rejected","Dispatch stopped before a job was assigned.");
+    markerWait.clear();awaiting=false;carryPending=carryConfirming=false;pickupNavigation={};
     uintptr_t economy=0,player=0,root=0,actor=0,ui=0,uiVtable=0,uiMethod=0,otherRoot=0,ordinary=0,car=0,bus=0;
     const auto* build=activeCancellationBuild();
     const bool supported=build&&cancellationCodeMatches();
@@ -477,8 +560,8 @@ static void tick() {
 #ifdef GT_ENABLE_EXPERIMENTAL_CANCELLATION
     cancelActive=!pendingCancelId.empty();
 #endif
-    if(!cancelActive&&!monitoring&&!awaiting&&!disabled)pollResume();
-    if(!cancelActive&&!monitoring&&!awaiting&&!disabled)openForRecoveredJob();
+    if(!markerWait.pending&&!cancelActive&&!monitoring&&!awaiting&&!disabled)pollResume();
+    if(!markerWait.pending&&!cancelActive&&!monitoring&&!awaiting&&!disabled)openForRecoveredJob();
     if(awaiting){
         if(job.assigned(working.route,beforeRevision)&&job.payloadMatches(expectedUnits,expectedUnitKg)){
             awaiting=false;monitoring=true;endedAt=0;
@@ -503,7 +586,7 @@ static void tick() {
     cancellationInFlight=!pendingCancelId.empty();
 #endif
     if(!cancellationInFlight&&!disabled&&!awaiting){uintptr_t registry=0;if(!assignmentCodeMatches()){disabled=true;setState("disabled_native_code_changed");}
-        else if(registryReady(registry)){tryHandoff(registry);if(!monitoring&&!awaiting&&!fs::exists(folder/"request.json"))setState(chain.state=="waiting_handoff"?"waiting_two_stop_handoff":job.active||carActive||busActive?"game_job_active":"ready");pollRequest(registry);}else setState("waiting_game_economy");}
+        else if(registryReady(registry)){if(markerWait.pending)continueMarkerPreparation(registry);else {tryHandoff(registry);if(!markerWait.pending&&!monitoring&&!awaiting&&!fs::exists(folder/"request.json"))setState(chain.state=="waiting_handoff"?"waiting_two_stop_handoff":job.active||carActive||busActive?"game_job_active":"ready");pollRequest(registry);}}else setState("waiting_game_economy");}
     if(nativeFault){disabled=true;setState("disabled_native_fault");}
     // Heartbeat publication is read-only diagnostics. A transient replacement
     // failure must not permanently disable dispatch or replay a game mutation.
@@ -513,6 +596,7 @@ SCSAPI_VOID liveSpeed(const scs_string_t,const scs_u32_t,const scs_value_t* v,co
 SCSAPI_VOID liveIgnition(const scs_string_t,const scs_u32_t,const scs_value_t* v,const scs_context_t) {if(v&&v->type==SCS_VALUE_TYPE_bool){ignitionOn=v->value_bool.value!=0;lastIgnition=GetTickCount64();}else lastIgnition=0;}
 SCSAPI_VOID liveTrailer(const scs_string_t,const scs_u32_t,const scs_value_t* v,const scs_context_t) {if(v&&v->type==SCS_VALUE_TYPE_bool){trailer.connected=v->value_bool.value!=0;lastTrailer=GetTickCount64();}else lastTrailer=0;}
 SCSAPI_VOID livePosition(const scs_string_t,const scs_u32_t,const scs_value_t* v,const scs_context_t) {
+    gtGarage::placement(v);
     lastPosition=0;if(!v||v->type!=SCS_VALUE_TYPE_dplacement)return;
     const auto& p=v->value_dplacement.position;if(!std::isfinite(p.x)||!std::isfinite(p.z))return;
     truckX=p.x;truckZ=p.z;lastPosition=GetTickCount64();
@@ -520,6 +604,7 @@ SCSAPI_VOID livePosition(const scs_string_t,const scs_u32_t,const scs_value_t* v
 SCSAPI_VOID liveNavigationDistance(const scs_string_t,const scs_u32_t,const scs_value_t* v,const scs_context_t) {if(v&&v->type==SCS_VALUE_TYPE_float){navigationDistance=v->value_float.value;lastNavigationDistance=GetTickCount64();}else lastNavigationDistance=0;}
 SCSAPI_VOID liveEvent(const scs_event_t event,const void* info,const scs_context_t) {
     try {
+        gtGarage::event(event);
 #ifdef GT_ENABLE_EXPERIMENTAL_CANCELLATION
         if(event==SCS_TELEMETRY_EVENT_gameplay&&info&&!pendingCancelId.empty()) {const auto g=static_cast<const scs_telemetry_gameplay_event_t*>(info);if(g->id&&(strcmp(g->id,"job.cancelled")==0||strcmp(g->id,"car_job.cancelled")==0||strcmp(g->id,"bus_job.cancelled")==0)){observedCancelEvent=true;cancelReply(pendingCancelId,"game_confirmed");pendingCancelId.clear();}}
 #endif
@@ -536,8 +621,8 @@ SCSAPI_VOID liveEvent(const scs_event_t event,const void* info,const scs_context
                 }
                 const auto message=delivered?(chain.state=="waiting_handoff"?"Delivery confirmed. Return to Drive stopped for the next loaded leg.":chain.state=="complete"?"All deliveries confirmed. Plan complete.":"Delivery confirmed. You can dispatch another job."):"Job cancellation confirmed.";
                 result(working,delivered?"delivered":"cancelled",message,details);monitoring=false;resumedTracking=false;carryPending=carryConfirming=false;endedAt=0;setState(delivered?"delivery_confirmed":"cancellation_confirmed");}return;}
-        if(event==SCS_TELEMETRY_EVENT_started){driving=true;menuSnapshot.beginDriving();lastSpeed=lastTrailer=lastIgnition=0;return;}
-        if(event==SCS_TELEMETRY_EVENT_paused){menuSnapshot.pause(GetTickCount64(),lastSpeed,speed,lastIgnition,ignitionOn);driving=false;lastSpeed=lastTrailer=lastIgnition=0;return;}
+        if(event==SCS_TELEMETRY_EVENT_started){pausedPosition=Json();pausedPositionContext.clear();lastPosition=0;driving=true;menuSnapshot.beginDriving();lastSpeed=lastTrailer=lastIgnition=0;return;}
+        if(event==SCS_TELEMETRY_EVENT_paused){Objects o;pausePosition(basicObjects(o)?context(o):std::string(),GetTickCount64());menuSnapshot.pause(GetTickCount64(),lastSpeed,speed,lastIgnition,ignitionOn);driving=false;lastSpeed=lastTrailer=lastIgnition=0;return;}
         if(event!=SCS_TELEMETRY_EVENT_frame_end)return;
         if(callbackThread!=GetCurrentThreadId()){disabled=true;return;}
         appHotkey::poll();
@@ -562,8 +647,8 @@ SCSAPI_RESULT scs_telemetry_init(const scs_u32_t version,const scs_telemetry_ini
     try {
         folder=live::ipcFolder();for(const auto& dir:{folder,folder/"claims",folder/"results",folder/"duplicates",folder/"plans",folder/"cancel_claims",folder/"cancel_results"})fs::create_directories(dir);
         nativeTraffic::reset();
-        session=live::uniqueId();callbackThread=GetCurrentThreadId();lastPoll=lastSpeed=lastTrailer=deadline=endedAt=0;disabled=nativeFault=driving=jobSeen=carSeen=busSeen=carActive=busActive=awaiting=monitoring=false;
-        lastPosition=0;truckX=truckZ=0;
+        session=live::uniqueId();markerWait.clear();callbackThread=GetCurrentThreadId();lastPoll=lastSpeed=lastTrailer=deadline=endedAt=0;disabled=nativeFault=driving=jobSeen=carSeen=busSeen=carActive=busActive=awaiting=monitoring=false;
+        lastPosition=0;truckX=truckZ=0;pausedPosition=Json();pausedPositionContext.clear();
         job={};trailer={};working={};pickupNavigation={};chain={};menuSnapshot={};lastIgnition=0;ignitionOn=false;resumedTracking=false;autoOpenedRequest.clear();lastAutoOpenCheck=0;carryMode=carryPending=carryConfirming=false;carryDeadline=0;beforeLoadRevision=0;expectedUnits=routeMaximumUnits=0;expectedUnitKg=0;navigationDistance=0;lastNavigationDistance=0;beforeRevision=0;state="loaded";lastId.clear();lastProgress.clear();
 #ifdef GT_ENABLE_EXPERIMENTAL_CANCELLATION
         pendingCancelId.clear();observedCancelEvent=false;pendingCancelDeadline=0;
@@ -571,7 +656,11 @@ SCSAPI_RESULT scs_telemetry_init(const scs_u32_t version,const scs_telemetry_ini
         // Verify status storage before registering callbacks, so an I/O failure
         // cannot leave partially registered callbacks after failed initialization.
         publish();
-        const scs_event_t events[]={SCS_TELEMETRY_EVENT_started,SCS_TELEMETRY_EVENT_paused,SCS_TELEMETRY_EVENT_configuration,SCS_TELEMETRY_EVENT_gameplay,SCS_TELEMETRY_EVENT_frame_end};
+        const scs_event_t events[]={
+#ifdef GT_ENABLE_GARAGE_REPAIRS
+            SCS_TELEMETRY_EVENT_frame_start,
+#endif
+            SCS_TELEMETRY_EVENT_started,SCS_TELEMETRY_EVENT_paused,SCS_TELEMETRY_EVENT_configuration,SCS_TELEMETRY_EVENT_gameplay,SCS_TELEMETRY_EVENT_frame_end};
         size_t registered=0;for(auto e:events){if(p->register_for_event(e,liveEvent,nullptr)!=SCS_RESULT_ok){for(size_t i=0;i<registered;++i)p->unregister_from_event(events[i]);return SCS_RESULT_generic_error;}++registered;}
         if(p->register_for_channel("truck.speed",SCS_U32_NIL,SCS_VALUE_TYPE_float,3,liveSpeed,nullptr)!=SCS_RESULT_ok){for(auto e:events)p->unregister_from_event(e);return SCS_RESULT_generic_error;}
         if(p->register_for_channel("trailer.connected",SCS_U32_NIL,SCS_VALUE_TYPE_bool,3,liveTrailer,nullptr)!=SCS_RESULT_ok){p->unregister_from_channel("truck.speed",SCS_U32_NIL,SCS_VALUE_TYPE_float);for(auto e:events)p->unregister_from_event(e);return SCS_RESULT_generic_error;}
@@ -580,12 +669,13 @@ SCSAPI_RESULT scs_telemetry_init(const scs_u32_t version,const scs_telemetry_ini
         // Optional read-only diagnostic channel; assignment remains available if
         // another SDK implementation does not expose navigation distance.
         p->register_for_channel("truck.navigation.distance",SCS_U32_NIL,SCS_VALUE_TYPE_float,3,liveNavigationDistance,nullptr);
-        p->register_for_channel("truck.world.placement",SCS_U32_NIL,SCS_VALUE_TYPE_dplacement,3,livePosition,nullptr);
+        if(p->register_for_channel("truck.world.placement",SCS_U32_NIL,SCS_VALUE_TYPE_dplacement,3,livePosition,nullptr)==SCS_RESULT_ok)gtGarage::initialize(gameLog,folder);
         if(!appHotkey::initialize())log("[GT_TELEMETRY] Shift+F9 listener could not start; dispatch remains available.");
         log((std::string("[GT_TELEMETRY] Build: ")+dispatchGame::build).c_str());log("[GT_TELEMETRY] Configurable live dispatcher loaded (protocol 4). Requests are game-isolated, session-bound and claimed before mutation.");return SCS_RESULT_ok;
     }catch(const std::exception& ex){log(ex.what());return SCS_RESULT_generic_error;}
 }
 SCSAPI_VOID scs_telemetry_shutdown() {
+    gtGarage::shutdown();
     appHotkey::shutdown();
     try {if(!session.empty())live::writeJson(folder/"status.json",Json{{"protocol",live::protocolVersion},{"game",dispatchGame::id},{"session_id",session},{"online",false},{"updated_utc_ms",live::utcMs()},{"state","unloaded"}});}catch(...){}
     gameLog=nullptr;disabled=true;

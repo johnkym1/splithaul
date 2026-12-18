@@ -5,6 +5,7 @@
 #include "traffic_code.h"
 #else
 #include "traffic_code_ats.h"
+#include "traffic_code_ats_16232.h"
 #endif
 namespace nativeTraffic {
 #ifdef GT_TARGET_ETS2
@@ -23,22 +24,40 @@ inline constexpr const char* texts[]={"0","0.35","0.65","1"};
 template<size_t N> bool code(uintptr_t rva,const unsigned char(&expected)[N]) {
     unsigned char actual[N];return readMemory(imageBase+rva,actual,N)&&memcmp(actual,expected,N)==0;
 }
+struct CodeBlock {uintptr_t rva;const unsigned char* bytes;size_t size;};
+struct TrafficBuild {const char* hash;uintptr_t descriptor,table,manager;CodeBlock getter,setter,commit,callback,managerCode;};
+#define GT_TRAFFIC_BLOCK(ns, name) {ns::name##Rva,ns::name##Bytes,sizeof(ns::name##Bytes)}
+inline const TrafficBuild* activeBuild() {
+    static const TrafficBuild legacy={supportedHash,descriptorRva,tableRva,managerRva,
+        GT_TRAFFIC_BLOCK(trafficCode,getter),GT_TRAFFIC_BLOCK(trafficCode,setter),GT_TRAFFIC_BLOCK(trafficCode,commit),GT_TRAFFIC_BLOCK(trafficCode,callback),GT_TRAFFIC_BLOCK(trafficCode,manager)};
+#ifndef GT_TARGET_ETS2
+    static const TrafficBuild current={"5b464cd13bfe4a1602de1bb9fdad8ef23f2b7a371ae48e9bfcb3634f326291c0",0x2dafb00,0x2276340,0x371df10,
+        GT_TRAFFIC_BLOCK(trafficCodeNew,getter),GT_TRAFFIC_BLOCK(trafficCodeNew,setter),GT_TRAFFIC_BLOCK(trafficCodeNew,commit),GT_TRAFFIC_BLOCK(trafficCodeNew,callback),GT_TRAFFIC_BLOCK(trafficCodeNew,manager)};
+    if(activeHostHash&&!strcmp(activeHostHash,current.hash))return &current;
+#endif
+    return activeHostHash&&!strcmp(activeHostHash,legacy.hash)?&legacy:nullptr;
+}
+#undef GT_TRAFFIC_BLOCK
+inline bool code(const CodeBlock& block) {
+    std::vector<unsigned char> bytes(block.size);
+    return readMemory(imageBase+block.rva,bytes.data(),bytes.size())&&!memcmp(bytes.data(),block.bytes,bytes.size());
+}
 inline bool matches() {
-    if(!activeHostHash||strcmp(activeHostHash,supportedHash))return false;
-    using namespace trafficCode;
-    if(!code(getterRva,getterBytes)||!code(setterRva,setterBytes)||!code(commitRva,commitBytes)||!code(callbackRva,callbackBytes)||!code(trafficCode::managerRva,managerBytes))return false;
+    const auto* b=activeBuild();if(!b)return false;
+    if(!code(b->getter)||!code(b->setter)||!code(b->commit)||!code(b->callback)||!code(b->managerCode))return false;
     uintptr_t table=0,setter=0,callback=0,alias=0;char name[10]={};unsigned char readonly=1;
-    const auto d=imageBase+descriptorRva;
-    return word(d,table)&&table==imageBase+tableRva&&word(table+8,setter)&&setter==imageBase+setterRva&&
-        word(d+0x98,callback)&&callback==imageBase+callbackRva&&word(d+0x120,alias)&&!alias&&
+    const auto d=imageBase+b->descriptor;
+    return word(d,table)&&table==imageBase+b->table&&word(table+8,setter)&&setter==imageBase+b->setter.rva&&
+        word(d+0x98,callback)&&callback==imageBase+b->callback.rva&&word(d+0x120,alias)&&!alias&&
         readMemory(d+0xa1,&readonly,1)&&!readonly&&readMemory(d+8,name,sizeof(name))&&memcmp(name,"g_traffic",10)==0;
 }
 inline bool read(float& value) {
 #ifdef GT_TRAFFIC_TEST
     extern float testValue;value=testValue;return true;
 #else
+    const auto* b=activeBuild();if(!b)return false;
     using Getter=float(__fastcall*)(uintptr_t);
-    __try{value=reinterpret_cast<Getter>(imageBase+trafficCode::getterRva)(imageBase+descriptorRva);return std::isfinite(value);}
+    __try{value=reinterpret_cast<Getter>(imageBase+b->getter.rva)(imageBase+b->descriptor);return std::isfinite(value);}
     __except(EXCEPTION_EXECUTE_HANDLER){fault=true;return false;}
 #endif
 }
@@ -48,8 +67,9 @@ inline bool set(int level) {
     extern float testValue;extern unsigned testCalls;extern bool testAccepted,testReadback;
     ++testCalls;if(testReadback)testValue=factors[level];return testAccepted;
 #else
+    const auto* b=activeBuild();if(!b)return false;
     using Setter=unsigned char(__fastcall*)(uintptr_t,const char*);
-    __try{return reinterpret_cast<Setter>(imageBase+trafficCode::setterRva)(imageBase+descriptorRva,texts[level])!=0;}
+    __try{return reinterpret_cast<Setter>(imageBase+b->setter.rva)(imageBase+b->descriptor,texts[level])!=0;}
     __except(EXCEPTION_EXECUTE_HANDLER){fault=true;return false;}
 #endif
 }
@@ -61,7 +81,8 @@ inline void tick(const std::filesystem::path& ipc,const std::string& sessionId,D
         live::Json status={{"schema",1},{"game",dispatchGame::id},{"pid",GetCurrentProcessId()},{"session_id",sessionId},
             {"updated_utc_ms",live::utcMs()},{"available",false},{"state","unavailable"}};
         uintptr_t manager=0,definition=0;uint32_t cap=0;
-        const bool ready=!fault&&thread==GetCurrentThreadId()&&matches()&&word(imageBase+managerRva,manager)&&manager&&
+        const auto* b=activeBuild();
+        const bool ready=b&&!fault&&thread==GetCurrentThreadId()&&matches()&&word(imageBase+b->manager,manager)&&manager&&
             word(manager+0x18,definition)&&definition&&readMemory(definition+0x10,&cap,4)&&cap==180;
         if(ready){
             status["available"]=true;status["state"]="ready";

@@ -211,7 +211,8 @@ int wmain(int argc,wchar_t** argv) {
         check(catalog.positions.count("yakima")!=0,"Pickup city map coordinates missing");
         const auto yakima=catalog.positions.at("yakima");
         check(catalog.nearbyCity(yakima[0],yakima[1])=="yakima","Truck position did not match its current city");
-        check(catalog.nearbyCity(1e9,1e9).empty(),"Remote truck position invented a current city");
+        check(!catalog.nearbyCity(1e9,1e9).empty(),"Distant truck position did not find the closest pickup");
+        check(catalog.nearbyCity(std::numeric_limits<double>::quiet_NaN(),0).empty()&&catalog.nearbyCity(0,std::numeric_limits<double>::infinity()).empty(),"Invalid truck coordinates selected a pickup");
         auto geometry=catalog;geometry.positions={{"a",{0,0}},{"b",{10000,0}},{"c",{20000,0}},{"behind",{-10000,0}},{"beyond",{30000,0}},{"detour",{10000,20000}}};
         check(geometry.alongRoute("a","b","c"),"Intermediate stop on route was rejected");
         check(!geometry.alongRoute("a","behind","c")&&!geometry.alongRoute("a","beyond","c")&&!geometry.alongRoute("a","detour","c"),"Backtracking or excessive detour accepted");

@@ -51,6 +51,27 @@ def match(pattern,text,default=''):
     found=re.search(pattern,text,re.M)
     return found[1] if found else default
 
+def profile_string(text,key):
+    # SII permits simple strings without quotes (e.g. profile_name: mitsfits).
+    # Read a complete field, still rejecting duplicates and malformed values.
+    clean=decode_definition(text.encode('utf-8'))
+    values=re.findall(r'^[ \t]*'+re.escape(key)+r'[ \t]*:[ \t]*([^\r\n]*)',clean,re.M)
+    if not values: return ''
+    if len(values)!=1: raise ValueError('Ambiguous profile field: '+key)
+    value=values[0].strip()
+    if re.fullmatch(r'[a-zA-Z0-9_]+',value): return value
+    if not re.fullmatch(r'"(?:[^"\\\r\n]|\\.)*"',value):
+        raise ValueError('Cannot read profile field: '+key)
+    raw=value[1:-1].encode('utf-8'); out=bytearray(); i=0
+    while i<len(raw):
+        if raw[i]!=92: out.append(raw[i]); i+=1; continue
+        if raw[i:i+2]==b'\\x' and re.fullmatch(rb'[0-9a-fA-F]{2}',raw[i+2:i+4]):
+            out.append(int(raw[i+2:i+4],16)); i+=4
+        elif raw[i+1:i+2] in (b'"',b'\\'):
+            out.append(raw[i+1]); i+=2
+        else: raise ValueError('Invalid escape in profile field: '+key)
+    return out.decode('utf-8')
+
 def source_signature(path):
     p=Path(path); s=p.stat()
     return (s.st_size,s.st_mtime_ns)
@@ -62,8 +83,8 @@ def build(request):
     folders=[home/d/profile_id for d in ('profiles','steam_profiles') if (home/d/profile_id/'profile.sii').is_file()]
     if len(folders)!=1: raise ValueError('Cannot uniquely locate this profile. Enable local saves for it and retry.')
     folder=folders[0]; profile=read_sii(folder/'profile.sii')
-    if match(r'\bprofile_name\s*:\s*"([^"]+)"',profile)!=name: raise ValueError('Profile identity changed. Reopen the profile and retry.')
-    if match(r'\bmap_path\s*:\s*"([^"]+)"',profile)!=map_path: raise ValueError('Profile map changed. Save in the loaded map, then rebuild.')
+    if profile_string(profile,'profile_name')!=name: raise ValueError('Profile identity changed. Reopen the profile and retry.')
+    if profile_string(profile,'map_path')!=map_path: raise ValueError('Profile map changed. Save in the loaded map, then rebuild.')
     saves=list((folder/'save').glob('*/game.sii'))
     if not saves: raise ValueError('Save this profile in the game once, then rebuild its database.')
     latest=max(saves,key=lambda p:p.stat().st_mtime_ns); save=read_sii(latest)

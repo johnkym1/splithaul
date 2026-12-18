@@ -39,7 +39,7 @@ try {
     New-Item -ItemType Directory -Path $payload -Force | Out-Null
     # Fail closed if an existing staging directory contains anything outside the
     # small, explicit payload. Never recursively copy the development workspace.
-    $allowed=@('HeavyCargoTraffic.ps1','SplitHaul.exe','MapCatalogBuilder.exe','installed-layout.json','catalogs\ats.json','catalogs\ets2.json','plugins\ats\GT_Telemetry.dll','plugins\ets2\GT_Telemetry.dll','notices\nlohmann-json-MIT.txt','notices\SCS-SDK-license.txt','notices\MapCatalog-licenses.txt','mods\GT_ATS_Mods_Pack.scs','mods\GT_ETS_Mods_Pack.scs','package-manifest.json')
+    $allowed=@('ComponentRepair.ps1','HeavyCargoTraffic.ps1','SplitHaul.exe','MapCatalogBuilder.exe','installed-layout.json','catalogs\ats.json','catalogs\ets2.json','plugins\ats\GT_Telemetry.dll','plugins\ets2\GT_Telemetry.dll','notices\nlohmann-json-MIT.txt','notices\SCS-SDK-license.txt','notices\MapCatalog-licenses.txt','notices\Service-At-Garage-MIT.txt','notices\Service-At-Garage-dependencies.txt','mods\GT_ATS_Mods_Pack.scs','mods\GT_ETS_Mods_Pack.scs','package-manifest.json')
     foreach($file in Get-ChildItem -LiteralPath $payload -Recurse -File){
         $relative=Get-PayloadRelativePath $file.FullName
         if($relative -notin $allowed){throw ('Unexpected file in release staging: '+$relative)}
@@ -49,12 +49,15 @@ try {
     foreach($dir in @('plugins\ats','plugins\ets2','notices','mods')){New-Item -ItemType Directory -Path (Join-Path $payload $dir) -Force | Out-Null}
     Copy-Item -LiteralPath $appBinary -Destination $payload
     Copy-Item -LiteralPath tools\HeavyCargoTraffic.ps1 -Destination $payload
+    Copy-Item -LiteralPath tools\ComponentRepair.ps1 -Destination $payload
     Copy-Item -LiteralPath tools\catalog-build\MapCatalogBuilder.exe -Destination $payload
     Copy-Item -LiteralPath native_job_bridge\build\shift-f9-ats\GT_Telemetry.dll -Destination (Join-Path $payload 'plugins\ats')
     Copy-Item -LiteralPath native_job_bridge\build\ets2\GT_Telemetry.dll -Destination (Join-Path $payload 'plugins\ets2')
     Copy-Item -LiteralPath dispatch_cpp\vendor\LICENSE.json.MIT -Destination (Join-Path $payload 'notices\nlohmann-json-MIT.txt')
     Copy-Item -LiteralPath native_job_bridge\vendor\scs_sdk_1_16\sdk_license.txt -Destination (Join-Path $payload 'notices\SCS-SDK-license.txt')
     Copy-Item -LiteralPath tools\MapCatalog-licenses.txt -Destination (Join-Path $payload 'notices\MapCatalog-licenses.txt')
+    Copy-Item -LiteralPath native_job_bridge\vendor\service_at_garage\LICENSE -Destination (Join-Path $payload 'notices\Service-At-Garage-MIT.txt')
+    Copy-Item -LiteralPath native_job_bridge\vendor\service_at_garage\THIRD_PARTY_NOTICES.md -Destination (Join-Path $payload 'notices\Service-At-Garage-dependencies.txt')
     foreach($mod in $trailerMods){
         $target=Join-Path $payload ('mods\'+$mod.filename)
         Copy-Item -LiteralPath (Join-Path $projectRoot ('trailer_mods\'+$mod.filename)) -Destination $target

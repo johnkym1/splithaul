@@ -5,13 +5,36 @@ A Windows dispatch app for single-player **American Truck Simulator** and
 trailer combination, split the original cargo across deliveries, and keep an
 exportable job history.
 
-**[Download SplitHaul 0.3.24 Alpha for Windows](https://github.com/johnkym1/splithaul/releases/download/v0.3.24/SplitHaul-Setup-0.3.24-win64.exe)**
+**[Download SplitHaul 0.3.34 ATS test release for Windows](https://github.com/johnkym1/splithaul/releases/download/v0.3.34/SplitHaul-Setup-0.3.34-win64.exe)**
 
-[Release notes and SHA-256 checksum](https://github.com/johnkym1/splithaul/releases/tag/v0.3.24)
+[Release notes and SHA-256 checksum](https://github.com/johnkym1/splithaul/releases/tag/v0.3.34)
 
 This is an unsigned Alpha pre-release. Setup bundles the app, both game plugins,
-**GT ATS Mods Pack 1.7.1** and **GT ETS Mods Pack 1.7.1**. The green **Code** button
+**GT ATS Mods Pack 1.7.2** and **GT ETS Mods Pack 1.7.2**. The green **Code** button
 downloads source code; use the installer link to install the app.
+
+**This release is for testing ATS 1.62.3.2.** Automated checks passed, but
+in-game validation of this new ATS build is pending. For an ATS-only test,
+close both games and SplitHaul, select the ATS installation tasks and uncheck
+both ETS2 tasks. **ETS2 1.62.4.2 is not supported by this release.** Earlier
+verified builds remain supported; future 1.62.x patches still need checking.
+
+## New in 0.3.34
+
+- Adds ATS 1.62.3.2 mappings for dispatch, attached trailers, cancellation,
+  menu detection and live traffic controls, retaining the runtime checks.
+- Includes the local improvements since 0.3.24: garage repairs at upgraded
+  owned garages, component repair controls, Shift+F9 improvements, interrupted
+  delivery-plan recovery, clearer no-trailer guidance and closest pickup city
+  selection with position retained while paused in the same game context.
+- Includes the map database fix for unquoted profile names and the renamed
+  Real Physics controls. Both bundled mod packs are version 1.7.2.
+
+Please test connection/Shift+F9, an owned trailer combination, dispatch and
+loading, cancellation while stopped in the main menu, and saved traffic
+settings. Include the exact ATS version and any relevant game log when
+reporting a problem. A complete multi-stop drive and garage service/sleep
+check would also help.
 
 ## Watch the tutorial
 
@@ -169,7 +192,8 @@ and [trailer mod guide](installer/TrailerMods.txt).
 - Complete multi-drop/round-trip drives, newest ATS road-train driving and
   second-PC acceptance remain unverified. Automated and isolated installer tests
   do not establish in-game success.
-- A game restart does not automatically resume an unfinished multi-stop sequence.
+- Matching interrupted delivery plans can be recovered after a game restart.
+  Completing a drop while tracking was unavailable requires driver review.
 - SplitHaul is independent of SCS Software and is not endorsed by SCS Software.
 
 ## Source and support

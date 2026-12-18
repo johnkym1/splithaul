@@ -11,9 +11,9 @@ are supplied. Optional conversion, not a factory-fitment claim for every truck.
 Existing vehicles keep their fitted engines until you select the new option.
 In-game purchase, sounds, shifting and driving still require verification.
 
-Included with SplitHaul 0.3.24 Alpha:
-  ATS mod 1.7.1 - GT ATS Mods Pack
-  ETS2 mod 1.7.1 - GT ETS Mods Pack
+Included with SplitHaul 0.3.26 Alpha:
+  ATS mod 1.7.2 - GT ATS Mods Pack
+  ETS2 mod 1.7.2 - GT ETS Mods Pack
 Both mods include the SplitHaul tanker artwork and a plain-text website address:
 https://github.com/johnkym1/splithaul
 These packages target game version 1.62. DLC-specific trailers require their
@@ -173,7 +173,8 @@ therefore do not require a database rebuild. This release leaves ETS2's main
 mod at 1.6.1 unchanged; ATS's main mod is now 1.6.0.
 
 OPTIONAL ELISIUM PHYSICS (SplitHaul 0.3.23; both main mods 1.7.0)
-Options has separate ATS and ETS2 Elisium physics (next launch) checkboxes.
+Options has separate ATS Real Physics (next launch) and ETS2 Real Physics
+(next launch) checkboxes.
 Close the relevant game first. Each checkbox adds that game's full original
 Elisium physics definition by FABRICA MODELORVM, and sets the four gameplay
 values automatically for existing local and Steam profiles. No sliders.

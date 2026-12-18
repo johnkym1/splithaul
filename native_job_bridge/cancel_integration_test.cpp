@@ -8,25 +8,42 @@
 template<class T> static void put(std::vector<unsigned char>& bytes,size_t offset,T value) {memcpy(bytes.data()+offset,&value,sizeof(value));}
 static uintptr_t ptr(std::vector<unsigned char>& bytes){return reinterpret_cast<uintptr_t>(bytes.data());}
 static void require(bool value,const char* message){if(!value)throw std::runtime_error(message);}
-int main() {
+int main(int argc,char**) {
+#ifndef GT_TARGET_ETS2
+    const auto testBuild=argc>1?cancellationBuildNew:cancellationBuild;
+#else
+    (void)argc;const auto testBuild=cancellationBuild;
+#endif
     try {
         scs_value_t placement={};placement.type=SCS_VALUE_TYPE_dplacement;placement.value_dplacement.position.x=123;placement.value_dplacement.position.z=456;
         livePosition(nullptr,0,&placement,nullptr);require(lastPosition!=0&&truckX==123&&truckZ==456,"Read-only truck position callback failed");
         livePosition(nullptr,0,nullptr,nullptr);require(lastPosition==0,"Unavailable truck position retained stale data");
+        lastPosition=10000;truckX=123;truckZ=456;driving=true;
+        pausePosition("profile-truck-a",10001);driving=false;lastPosition=0;
+        require(pickupPosition("profile-truck-a",20000)==Json({{"x",123},{"z",456}}),"Paused pickup lost its valid truck position after two seconds");
+        require(pickupPosition("profile-truck-b",20000).is_null(),"Changed profile/truck retained the old paused position");
+        require(pickupPosition("profile-truck-a",20000).is_null(),"Old position returned after a context change");
+        lastPosition=10000;pausePosition("profile-truck-a",13000);
+        require(pickupPosition("profile-truck-a",20000).is_null(),"Pause captured a stale position");
+        lastPosition=10000;pausePosition("profile-truck-a",10001);
+        require(pickupPosition("",20000).is_null(),"Unloaded world retained paused position");
+        pausePosition("profile-truck-a",10001);liveEvent(SCS_TELEMETRY_EVENT_started,nullptr,nullptr);
+        require(lastPosition==0&&pickupPosition("profile-truck-a",20000).is_null(),"Returning to Drive retained the paused position");
+        driving=false;
         std::vector<unsigned char> image(0x3800000),economy(0x400),player(0x300),vehicles(0x100),owned(0x300),definition(0x100),root(0x3300),actor(0x100),ui(0x100),table(0x100),other(0x100),jobUnit(0x300);
-        imageBase=ptr(image);require(selectHost(cancellationBuild.hash),"Cannot select pinned test host");
+        imageBase=ptr(image);require(selectHost(testBuild.hash),"Cannot select pinned test host");
         require(activeCancellationBuild()!=nullptr,"Pinned cancellation build unavailable");
         for(auto* unit:{&economy,&player,&vehicles,&owned,&definition,&actor,&jobUnit})put(*unit,8,uint32_t(0x80000000));
-        put(image,economyRva,ptr(economy));put(image,mainGameRva,ptr(root));put(image,cancellationBuild.otherRoot,ptr(other));
+        put(image,economyRva,ptr(economy));put(image,mainGameRva,ptr(root));put(image,testBuild.otherRoot,ptr(other));
         put(economy,0x18,ptr(player));put(player,0xa0,ptr(vehicles));put(player,0x28,ptr(jobUnit));put(jobUnit,0x1a0,static_cast<uintptr_t>(-1));put(vehicles,0x48,ptr(owned));put(owned,0x1a0,ptr(definition));
         put(root,0x31b0,ptr(actor));put(root,0x2b30,ptr(ui));put(ui,0,ptr(table));put(table,0x98,ptr(actor));
-        const unsigned char code[]={0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x48};memcpy(image.data()+cancellationBuild.wrapper,code,sizeof(code));
+        const unsigned char code[]={0x48,0x89,0x5c,0x24,0x10,0x48,0x89,0x6c,0x24,0x18,0x48,0x89,0x74,0x24,0x20,0x48};memcpy(image.data()+testBuild.wrapper,code,sizeof(code));
         require(cancellationCodeMatches(),"Mapped wrapper prefix rejected");
         require(!selectHost("unknown")&&!activeCancellationBuild()&&!cancellationCodeMatches(),"Unknown host enabled cancellation");
 #ifndef GT_TARGET_ETS2
         require(selectHost(hostBuilds[0].hash)&&!activeCancellationBuild()&&!cancellationCodeMatches(),"Older dispatch host enabled cancellation");
 #endif
-        require(selectHost(cancellationBuild.hash),"Cannot restore pinned test host");
+        require(selectHost(testBuild.hash),"Cannot restore pinned test host");
         folder=live::fs::absolute(live::fs::path("native_job_bridge/build/cancel-test-data")/live::uniqueId());
         for(const auto& dir:{folder,folder/"claims",folder/"duplicates",folder/"results",folder/"plans",folder/"cancel_claims",folder/"cancel_results"})fs::create_directories(dir);
         session=live::uniqueId();callbackThread=GetCurrentThreadId();driving=disabled=nativeFault=awaiting=monitoring=false;job.revision=7;menuSnapshot.pause(10000,9999,0,9999,false);
@@ -53,7 +70,7 @@ int main() {
         require(!monitoring&&pendingCancelId.empty()&&live::readJson(folder/"cancel_results"/(request.id+".json")).at("outcome")=="game_confirmed"&&live::readJson(folder/"results"/(secondDispatch.id+".json")).at("state")=="cancelled","Delayed game event was not recorded");
         testCancelEmit=true;
         auto reject=[&](const char* outcome,const char* message){request.id=live::uniqueId();live::writeJson(folder/"cancel_request.json",live::cancelRequestJson(request),false);pollCancel();require(testCancelCalls==2&&live::readJson(folder/"cancel_results"/(request.id+".json")).at("outcome")==outcome,message);};
-        image[cancellationBuild.wrapper]=0;require(!cancellationCodeMatches(),"Modified wrapper advertised support");reject("game_unavailable","Modified wrapper invoked cancellation");image[cancellationBuild.wrapper]=code[0];
+        image[testBuild.wrapper]=0;require(!cancellationCodeMatches(),"Modified wrapper advertised support");reject("game_unavailable","Modified wrapper invoked cancellation");image[testBuild.wrapper]=code[0];
         const auto pinnedHash=activeHostHash;activeHostHash="unknown";reject("game_unavailable","Unknown cancellation host invoked wrapper");activeHostHash=pinnedHash;
         menuSnapshot.speedMps=2;reject("rejected_state","Moving truck invoked cancellation");menuSnapshot.speedMps=0;
         callbackThread=0;reject("rejected_state","Wrong callback thread invoked cancellation");callbackThread=GetCurrentThreadId();
@@ -82,9 +99,9 @@ int main() {
         // menu reader and cancellation handler against simulated native memory.
         put(jobUnit,0x1a0,static_cast<uintptr_t>(-1));
         std::vector<unsigned char> desktopScreen(0x100),desktopName={'d','e','s','k','t','o','p',0};
-        put(other,0,imageBase+desktopVtableRva);put(other,8,uint32_t(0x80000000));put(other,0xe0,ptr(desktopScreen));
+        put(other,0,imageBase+activeDesktopVtableRva());put(other,8,uint32_t(0x80000000));put(other,0xe0,ptr(desktopScreen));
         put(desktopScreen,8,uint32_t(0x80000000));put(desktopScreen,0xa0,ptr(desktopName));put(desktopScreen,0x60,uint32_t(0x10000000));
-        memcpy(image.data()+desktopVisibilityRva,desktopVisibilityCode,sizeof(desktopVisibilityCode));
+        memcpy(image.data()+activeDesktopVisibilityRva(),desktopVisibilityCode,sizeof(desktopVisibilityCode));
         driving=true;menuSnapshot.beginDriving();lastSpeed=lastIgnition=GetTickCount64();speed=0;ignitionOn=true;
         require(nativeDesktopMenuOpen()&&cancellationMenu().stopped()&&cancellationMenu().ignitionKnown,"Convoy menu was rejected because SDK reports driving");
         speed=2;reject("rejected_state","Moving Convoy truck invoked cancellation");speed=0;
@@ -92,8 +109,8 @@ int main() {
         lastIgnition=0;reject("rejected_state","Missing Convoy ignition invoked cancellation");lastIgnition=GetTickCount64();
         for(uint32_t flags:{0u,0x20000000u,0x30000000u}){put(desktopScreen,0x60,flags);require(!nativeDesktopMenuOpen(),"Hidden or transitional menu accepted");reject("rejected_state","Non-visible Convoy menu invoked cancellation");}
         put(desktopScreen,0x60,uint32_t(0x10000000));desktopName[0]='x';reject("rejected_state","Other screen accepted as desktop");desktopName[0]='d';
-        put(other,0,uintptr_t(0));reject("rejected_state","Wrong desktop type invoked cancellation");put(other,0,imageBase+desktopVtableRva);
-        image[desktopVisibilityRva]=0;reject("rejected_state","Modified menu code invoked cancellation");image[desktopVisibilityRva]=desktopVisibilityCode[0];
+        put(other,0,uintptr_t(0));reject("rejected_state","Wrong desktop type invoked cancellation");put(other,0,imageBase+activeDesktopVtableRva());
+        image[activeDesktopVisibilityRva()]=0;reject("rejected_state","Modified menu code invoked cancellation");image[activeDesktopVisibilityRva()]=desktopVisibilityCode[0];
         activeHostHash="unknown";reject("rejected_state","Unknown menu layout invoked cancellation");activeHostHash=pinnedHash;
         lastSpeed=lastIgnition=GetTickCount64();request.id=live::uniqueId();live::writeJson(folder/"cancel_request.json",live::cancelRequestJson(request),false);pollCancel();
         require(testCancelCalls==3&&live::readJson(folder/"cancel_results"/(request.id+".json")).at("outcome")=="game_confirmed","Stationary Convoy menu did not reach the native cancellation stub");

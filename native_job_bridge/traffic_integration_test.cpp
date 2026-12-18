@@ -7,23 +7,27 @@ namespace nativeTraffic {float testValue=1;unsigned testCalls=0;bool testAccepte
 template<class T> static void put(std::vector<unsigned char>& bytes,size_t offset,T value){memcpy(bytes.data()+offset,&value,sizeof(value));}
 static uintptr_t ptr(std::vector<unsigned char>& bytes){return reinterpret_cast<uintptr_t>(bytes.data());}
 static void require(bool value,const char* message){if(!value)throw std::runtime_error(message);}
-int main(){try{
+int main(int argc,char**){try{
     using namespace nativeTraffic;
     std::vector<unsigned char> image(0x3800000),manager(0x700),definition(0x100);
-    imageBase=ptr(image);require(selectHost(supportedHash),"Pinned host rejected");
-    memcpy(image.data()+trafficCode::getterRva,trafficCode::getterBytes,sizeof(trafficCode::getterBytes));
-    memcpy(image.data()+trafficCode::setterRva,trafficCode::setterBytes,sizeof(trafficCode::setterBytes));
-    memcpy(image.data()+trafficCode::commitRva,trafficCode::commitBytes,sizeof(trafficCode::commitBytes));
-    memcpy(image.data()+trafficCode::callbackRva,trafficCode::callbackBytes,sizeof(trafficCode::callbackBytes));
-    memcpy(image.data()+trafficCode::managerRva,trafficCode::managerBytes,sizeof(trafficCode::managerBytes));
-    put(image,descriptorRva,imageBase+tableRva);put(image,tableRva+8,imageBase+trafficCode::setterRva);
-    put(image,descriptorRva+0x98,imageBase+trafficCode::callbackRva);memcpy(image.data()+descriptorRva+8,"g_traffic",10);
-    put(image,managerRva,ptr(manager));put(manager,0x18,ptr(definition));put(definition,0x10,uint32_t(180));
+    const char* testHash=supportedHash;
+#ifndef GT_TARGET_ETS2
+    if(argc>1)testHash="5b464cd13bfe4a1602de1bb9fdad8ef23f2b7a371ae48e9bfcb3634f326291c0";
+#else
+    (void)argc;
+#endif
+    imageBase=ptr(image);require(selectHost(testHash),"Pinned host rejected");
+    const auto& build=*activeBuild();
+    const auto testdescriptorRva=build.descriptor,testtableRva=build.table,testmanagerRva=build.manager;
+    for(const auto& block:{build.getter,build.setter,build.commit,build.callback,build.managerCode})memcpy(image.data()+block.rva,block.bytes,block.size);
+    put(image,testdescriptorRva,imageBase+testtableRva);put(image,testtableRva+8,imageBase+build.setter.rva);
+    put(image,testdescriptorRva+0x98,imageBase+build.callback.rva);memcpy(image.data()+testdescriptorRva+8,"g_traffic",10);
+    put(image,testmanagerRva,ptr(manager));put(manager,0x18,ptr(definition));put(definition,0x10,uint32_t(180));
     require(matches(),"Verified descriptor rejected");
-    image[trafficCode::setterRva+100]^=1;require(!matches(),"Changed interior code accepted");image[trafficCode::setterRva+100]^=1;
-    put(image,descriptorRva+0x120,uintptr_t(1));require(!matches(),"Alias accepted");put(image,descriptorRva+0x120,uintptr_t(0));
-    image[descriptorRva+0xa1]=1;require(!matches(),"Readonly accepted");image[descriptorRva+0xa1]=0;
-    activeHostHash="unknown";require(!matches(),"Unknown host accepted");selectHost(supportedHash);
+    image[build.setter.rva+100]^=1;require(!matches(),"Changed interior code accepted");image[build.setter.rva+100]^=1;
+    put(image,testdescriptorRva+0x120,uintptr_t(1));require(!matches(),"Alias accepted");put(image,testdescriptorRva+0x120,uintptr_t(0));
+    image[testdescriptorRva+0xa1]=1;require(!matches(),"Readonly accepted");image[testdescriptorRva+0xa1]=0;
+    activeHostHash="unknown";require(!matches(),"Unknown host accepted");selectHost(testHash);
     const auto ipc=fs::absolute(fs::path("build/traffic-test-data")/live::uniqueId());fs::create_directories(ipc);
     const auto sessionId=live::uniqueId();const DWORD thread=GetCurrentThreadId();
     live::writeJson(ipc/"request.json",Json{{"do_not_touch",true}});
@@ -37,7 +41,7 @@ int main(){try{
     require(testCalls==4,"Expected four actual changes");save("Off");
     nativeTraffic::tick(ipc,sessionId,0);require(testCalls==4,"Wrong thread applied setting");
     put(definition,0x10,uint32_t(70));require(run()["available"]==false&&testCalls==4,"Old baseline allowed live change");put(definition,0x10,uint32_t(180));
-    put(image,managerRva,uintptr_t(0));require(run()["available"]==false&&testCalls==4,"Missing world allowed live change");put(image,managerRva,ptr(manager));
+    put(image,testmanagerRva,uintptr_t(0));require(run()["available"]==false&&testCalls==4,"Missing world allowed live change");put(image,testmanagerRva,ptr(manager));
     save("arbitrary console command");run();require(testCalls==4,"Invalid level accepted");
     save("Off");testAccepted=false;require(run()["state"]=="failed"&&testCalls==5,"Native rejection confirmed");run();require(testCalls==5,"Fault retried");
     reset();testAccepted=true;testReadback=false;testValue=1;require(run()["state"]=="failed"&&testCalls==6,"Failed readback confirmed");

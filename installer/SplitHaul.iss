@@ -45,6 +45,7 @@ Name: "etsmod"; Description: "Install GT ETS Mods Pack (trailers, engines, traff
 Source: "build\payload\SplitHaul.exe"; DestDir: "{app}"; Flags: ignoreversion; BeforeInstall: BackupApplication
 Source: "build\payload\MapCatalogBuilder.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "build\payload\HeavyCargoTraffic.ps1"; DestDir: "{app}"; Flags: ignoreversion
+Source: "build\payload\ComponentRepair.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "build\payload\installed-layout.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "build\payload\catalogs\*.json"; DestDir: "{app}\catalogs"; Flags: ignoreversion
 Source: "build\payload\plugins\ats\GT_Telemetry.dll"; DestDir: "{app}\plugins\ats"; Flags: ignoreversion

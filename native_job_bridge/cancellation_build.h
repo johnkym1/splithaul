@@ -9,7 +9,13 @@ static constexpr CancellationBuild cancellationBuild={"055ec5343d53bd427de54b06e
 #else
 static constexpr CancellationBuild cancellationBuild={"63ecae85a070934530d9fd971d4d56e5479f1214d7077b403f79b8981c613e08",0x123d640,0x371bd98};
 #endif
+#ifndef GT_TARGET_ETS2
+static constexpr CancellationBuild cancellationBuildNew={"5b464cd13bfe4a1602de1bb9fdad8ef23f2b7a371ae48e9bfcb3634f326291c0",0x123e980,0x371df28};
+#endif
 static const CancellationBuild* activeCancellationBuild() {
+#ifndef GT_TARGET_ETS2
+    if(activeHostHash&&!strcmp(activeHostHash,cancellationBuildNew.hash))return &cancellationBuildNew;
+#endif
     return activeHostHash&&!strcmp(activeHostHash,cancellationBuild.hash)?&cancellationBuild:nullptr;
 }
 static bool cancellationCodeMatches() {
