@@ -11,9 +11,13 @@ are supplied. Optional conversion, not a factory-fitment claim for every truck.
 Existing vehicles keep their fitted engines until you select the new option.
 In-game purchase, sounds, shifting and driving still require verification.
 
-Included with SplitHaul 0.3.26 Alpha:
-  ATS mod 1.7.2 - GT ATS Mods Pack
+Included with SplitHaul 0.3.35 Alpha:
+  ATS mod 1.7.3 - GT ATS Mods Pack
   ETS2 mod 1.7.2 - GT ETS Mods Pack
+ATS 1.7.3 removes garage-state restrictions from all 140 restricted standard
+and installed DLC trailer definitions, including singles and multiple trailers.
+Existing GT road trains stay unrestricted. DLC ownership is still required.
+No trailer parts, capacities or dealer entries have been changed.
 Both mods include the SplitHaul tanker artwork and a plain-text website address:
 https://github.com/johnkym1/splithaul
 These packages target game version 1.62. DLC-specific trailers require their

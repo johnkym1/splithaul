@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.35 - ATS trailer state unlock, 18 December 2026
+
+- Update GT ATS Mods Pack to 1.7.3 with unrestricted overrides for 140 standard
+  and DLC trailer definitions: 59 singles, 22 B-doubles, 21 Rocky Mountain
+  doubles, 24 Turnpike doubles and 14 triples. Existing GT combinations were
+  already unrestricted; missing stock overrides caused the dealer locks.
+- Preserve all existing non-metadata entries, dealer choices, capacities,
+  accessories, package identity and DLC mount requirements.
+- Verify zero remaining country restrictions against the installed inventory
+  of 562 trailer definitions. In-game garage purchase testing is pending.
+- Retain ATS 1.62.3.2 plugin support and ETS2 mod 1.7.2 from 0.3.34.
+
 ## 0.3.34 - ATS compatibility test release, 18 December 2026
 
 - Add exact-build ATS 1.62.3.2 support for dispatch, trailer detection,

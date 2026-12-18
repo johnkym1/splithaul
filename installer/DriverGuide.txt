@@ -1,4 +1,4 @@
-SplitHaul 0.3.34 Alpha
+SplitHaul 0.3.35 Alpha
 
 SPLITHAUL by grumpyman
 
@@ -20,6 +20,12 @@ Do not also install the standalone service_at_garage.dll: its presence makes
 our integrated garage feature inactive to avoid duplicate hooks.
 Game signature checks and simulated tests passed; an in-game garage check in
 each simulator is still needed. Full third-party licences are in notices.
+
+ATS TRAILER STATE UNLOCK (NEW IN 0.3.35)
+GT ATS Mods Pack 1.7.3 removes garage-state restrictions from standard ATS and
+installed DLC trailer definitions, including the Insulated Triple and Sliding
+Tarp R.M. Double. Select the ATS mod task when upgrading. The mod filename and
+Mod Manager name stay the same. DLC ownership is still required.
 
 ATS UPDATE (NEW IN 0.3.34)
 Adds the verified ATS 1.62.3.2 executable alongside earlier supported builds.

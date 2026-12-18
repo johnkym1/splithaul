@@ -1,4 +1,17 @@
-# GT Multi-Trailer Combinations — ATS 1.3.0 / ETS2 1.3.1
+# GT ATS Mods Pack 1.7.3 / GT ETS Mods Pack 1.7.2
+
+## ATS garage-state unlock — 18 December 2026
+
+ATS 1.7.3 removes state restrictions from all 140 restricted standard and
+installed DLC trailer definitions, including singles, B-doubles, Rocky
+Mountain doubles, Turnpike doubles and triples. Insulated Triple and Sliding
+Tarp R.M. Double are included. The 282 existing GT definitions were already
+unrestricted. All existing non-metadata resources are preserved byte-for-byte.
+DLC ownership is still required. Trailer types, dealer entries, capacities,
+filenames and Mod Manager names remain unchanged. Purchase testing is pending.
+
+Build this layer with `unlock_ats_states.py` using the pinned 1.7.2 baseline
+and installed ATS definitions. Do not rerun older builder layers over 1.7.3.
 
 ## R5 for ETS2 Coaches — 29 November 2026
 

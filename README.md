@@ -5,12 +5,12 @@ A Windows dispatch app for single-player **American Truck Simulator** and
 trailer combination, split the original cargo across deliveries, and keep an
 exportable job history.
 
-**[Download SplitHaul 0.3.34 ATS test release for Windows](https://github.com/johnkym1/splithaul/releases/download/v0.3.34/SplitHaul-Setup-0.3.34-win64.exe)**
+**[Download SplitHaul 0.3.35 ATS test release for Windows](https://github.com/johnkym1/splithaul/releases/download/v0.3.35/SplitHaul-Setup-0.3.35-win64.exe)**
 
-[Release notes and SHA-256 checksum](https://github.com/johnkym1/splithaul/releases/tag/v0.3.34)
+[Release notes and SHA-256 checksum](https://github.com/johnkym1/splithaul/releases/tag/v0.3.35)
 
 This is an unsigned Alpha pre-release. Setup bundles the app, both game plugins,
-**GT ATS Mods Pack 1.7.2** and **GT ETS Mods Pack 1.7.2**. The green **Code** button
+**GT ATS Mods Pack 1.7.3** and **GT ETS Mods Pack 1.7.2**. The green **Code** button
 downloads source code; use the installer link to install the app.
 
 **This release is for testing ATS 1.62.3.2.** Automated checks passed, but
@@ -19,7 +19,17 @@ close both games and SplitHaul, select the ATS installation tasks and uncheck
 both ETS2 tasks. **ETS2 1.62.4.2 is not supported by this release.** Earlier
 verified builds remain supported; future 1.62.x patches still need checking.
 
-## New in 0.3.34
+## New in 0.3.35
+
+GT ATS Mods Pack 1.7.3 removes garage-state restrictions from all 140 restricted
+standard ATS and installed DLC trailer definitions. This includes Insulated
+Triple, Sliding Tarp R.M. Double, other multiple-trailer combinations and
+restricted singles. All 697 existing non-metadata pack resources are preserved;
+dealer entries, capacities, fitted parts and the mod's name remain unchanged.
+DLC ownership is still required. Select the **ATS mod** task when upgrading.
+Automated package coverage checks passed; in-game purchase confirmation is pending.
+
+## Included from 0.3.34
 
 - Adds ATS 1.62.3.2 mappings for dispatch, attached trailers, cancellation,
   menu detection and live traffic controls, retaining the runtime checks.
