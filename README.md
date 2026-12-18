@@ -5,19 +5,28 @@ A Windows dispatch app for single-player **American Truck Simulator** and
 trailer combination, split the original cargo across deliveries, and keep an
 exportable job history.
 
-**[Download SplitHaul 0.3.35 ATS test release for Windows](https://github.com/johnkym1/splithaul/releases/download/v0.3.35/SplitHaul-Setup-0.3.35-win64.exe)**
+**[Download SplitHaul 0.3.36 ATS and ETS2 test release for Windows](https://github.com/johnkym1/splithaul/releases/download/v0.3.36/SplitHaul-Setup-0.3.36-win64.exe)**
 
-[Release notes and SHA-256 checksum](https://github.com/johnkym1/splithaul/releases/tag/v0.3.35)
+[Release notes and SHA-256 checksum](https://github.com/johnkym1/splithaul/releases/tag/v0.3.36)
 
 This is an unsigned Alpha pre-release. Setup bundles the app, both game plugins,
 **GT ATS Mods Pack 1.7.3** and **GT ETS Mods Pack 1.7.2**. The green **Code** button
 downloads source code; use the installer link to install the app.
 
-**This release is for testing ATS 1.62.3.2.** Automated checks passed, but
-in-game validation of this new ATS build is pending. For an ATS-only test,
-close both games and SplitHaul, select the ATS installation tasks and uncheck
-both ETS2 tasks. **ETS2 1.62.4.2 is not supported by this release.** Earlier
-verified builds remain supported; future 1.62.x patches still need checking.
+**This release is for testing ATS 1.62.3.2 and ETS2 1.62.4.2.** Automated checks
+passed; in-game validation of these new builds is pending. Close both games and
+SplitHaul before installing, and select the plugin and mod tasks for the games
+you use. Earlier verified builds remain supported; future 1.62.x patches still
+need checking.
+
+## New in 0.3.36
+
+- Adds exact-build ETS2 1.62.4.2 support for dispatch/loading, attached trailer
+  detection, cancellation, menu detection, live traffic and pickup markers.
+- Keeps the previous supported ETS2 build and existing ATS build mappings.
+- Adds a short hover explanation to **Random** in dual-job Options: it chooses
+  a compatible first delivery city and company on the way to the final delivery.
+- Includes the unchanged ATS 1.7.3 and ETS2 1.7.2 mod packs described below.
 
 ## New in 0.3.35
 
@@ -42,7 +51,7 @@ Automated package coverage checks passed; in-game purchase confirmation is pendi
 
 Please test connection/Shift+F9, an owned trailer combination, dispatch and
 loading, cancellation while stopped in the main menu, and saved traffic
-settings. Include the exact ATS version and any relevant game log when
+settings. Include the exact game version and any relevant game log when
 reporting a problem. A complete multi-stop drive and garage service/sleep
 check would also help.
 

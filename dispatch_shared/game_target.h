@@ -18,7 +18,7 @@ inline void select(bool ets) {
     documents=ets?L"Euro Truck Simulator 2":L"American Truck Simulator";
     ipc=ets?L"MSDCLiveDispatchETS2":L"MSDCLiveDispatch";
     profiles=ets?"profiles_ets2":"profiles";savedDispatch=ets?"ets2_dispatch.json":"ats_dispatch.json";
-    build=ets?"ets2-splithaul-20261209-pickup":"ats-splithaul-20261218-16232";
+    build=ets?"ets2-splithaul-20261218-16242":"ats-splithaul-20261218-16232";
 }
 #elif defined(GT_TARGET_ETS2)
 inline constexpr char id[]="ets2";
@@ -28,7 +28,7 @@ inline constexpr wchar_t documents[]=L"Euro Truck Simulator 2";
 inline constexpr wchar_t ipc[]=L"MSDCLiveDispatchETS2";
 inline constexpr char profiles[]="profiles_ets2";
 inline constexpr char savedDispatch[]="ets2_dispatch.json";
-inline constexpr char build[]="ets2-splithaul-20261209-pickup";
+inline constexpr char build[]="ets2-splithaul-20261218-16242";
 #else
 inline constexpr char id[]="ats";
 inline constexpr char sdkId[]="ats";

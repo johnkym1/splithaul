@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.3.36 - ETS2 compatibility and Random help, 18 December 2026
+
+- Add exact-build ETS2 1.62.4.2 mappings for dispatch/loading, trailer detection,
+  cancellation, menu detection, live traffic and pickup-marker preparation.
+- Retain previous ETS2 and ATS mappings and the runtime guards against unknown
+  executables, stale game state and unexpected native code.
+- Add a short Random hover explanation in dual-job Options without changing
+  the checkbox dimensions or selection behaviour.
+- Verify native functions and reflection fields against the installed ETS2
+  executable, all 15 garage signatures, and app/plugin regressions covering
+  both old and new builds. Native mutations are stubbed in isolated tests;
+  in-game validation remains pending.
+- Bundle unchanged GT ATS Mods Pack 1.7.3 and GT ETS Mods Pack 1.7.2.
+- Pass all 8 installer plugin, 13 mod installation and 57 bundle checks.
+  The Random popup's visual check is pending because a desktop overlay
+  prevented inspection; its control registration builds successfully.
+
 ## 0.3.35 - ATS trailer state unlock, 18 December 2026
 
 - Update GT ATS Mods Pack to 1.7.3 with unrestricted overrides for 140 standard

@@ -9,11 +9,7 @@ template<class T> static void put(std::vector<unsigned char>& bytes,size_t offse
 static uintptr_t ptr(std::vector<unsigned char>& bytes){return reinterpret_cast<uintptr_t>(bytes.data());}
 static void require(bool value,const char* message){if(!value)throw std::runtime_error(message);}
 int main(int argc,char**) {
-#ifndef GT_TARGET_ETS2
     const auto testBuild=argc>1?cancellationBuildNew:cancellationBuild;
-#else
-    (void)argc;const auto testBuild=cancellationBuild;
-#endif
     try {
         scs_value_t placement={};placement.type=SCS_VALUE_TYPE_dplacement;placement.value_dplacement.position.x=123;placement.value_dplacement.position.z=456;
         livePosition(nullptr,0,&placement,nullptr);require(lastPosition!=0&&truckX==123&&truckZ==456,"Read-only truck position callback failed");

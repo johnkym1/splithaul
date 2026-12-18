@@ -8,13 +8,17 @@ static constexpr uintptr_t desktopVisibilityRva=0x380630,desktopVtableRva=0x22a5
 static constexpr uintptr_t desktopVisibilityRva=0x381300,desktopVtableRva=0x22a7508;
 #endif
 static uintptr_t activeDesktopVisibilityRva() {
-#ifndef GT_TARGET_ETS2
+#ifdef GT_TARGET_ETS2
+    if(activeHostHash&&!strcmp(activeHostHash,cancellationBuildNew.hash))return 0x380840;
+#else
     if(activeHostHash&&!strcmp(activeHostHash,cancellationBuildNew.hash))return 0x381510;
 #endif
     return desktopVisibilityRva;
 }
 static uintptr_t activeDesktopVtableRva() {
-#ifndef GT_TARGET_ETS2
+#ifdef GT_TARGET_ETS2
+    if(activeHostHash&&!strcmp(activeHostHash,cancellationBuildNew.hash))return 0x22a76c8;
+#else
     if(activeHostHash&&!strcmp(activeHostHash,cancellationBuildNew.hash))return 0x22a9620;
 #endif
     return desktopVtableRva;

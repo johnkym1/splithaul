@@ -1,4 +1,4 @@
-SplitHaul 0.3.35 Alpha
+SplitHaul 0.3.36 Alpha
 
 SPLITHAUL by grumpyman
 
@@ -31,7 +31,10 @@ ATS UPDATE (NEW IN 0.3.34)
 Adds the verified ATS 1.62.3.2 executable alongside earlier supported builds.
 Minor game updates can move internal routines, so future 1.62.x executables
 still require verification. This is not an unrestricted version wildcard.
-ETS2 compatibility is unchanged by this ATS update.
+ETS2 1.62.4.2 support is added in 0.3.36, alongside the earlier verified build.
+Dispatch, trailer detection, cancellation, menu, traffic and pickup-marker
+code have been checked. In-game testing of the new executable is still needed.
+Hover over Random in Dual mode for a short explanation of its first-stop choice.
 
 INSTALLATION
 Close SplitHaul and both games normally first.

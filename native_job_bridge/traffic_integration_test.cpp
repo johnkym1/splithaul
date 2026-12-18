@@ -14,7 +14,7 @@ int main(int argc,char**){try{
 #ifndef GT_TARGET_ETS2
     if(argc>1)testHash="5b464cd13bfe4a1602de1bb9fdad8ef23f2b7a371ae48e9bfcb3634f326291c0";
 #else
-    (void)argc;
+    if(argc>1)testHash="a94f930a4321ec4f1e984e4550b72667af50e8ae0a0cb9057c22dfa69755c485";
 #endif
     imageBase=ptr(image);require(selectHost(testHash),"Pinned host rejected");
     const auto& build=*activeBuild();

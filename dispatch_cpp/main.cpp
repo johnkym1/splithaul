@@ -38,7 +38,7 @@ static constexpr UINT initializeMessage=WM_APP+95;
 static HWND loadingText=nullptr;
 static HINSTANCE instance=nullptr;
 static std::unique_ptr<LivePanel> livePanel;
-static HWND modeCombo=nullptr,randomCheck=nullptr,fullCapacityCheck=nullptr;
+static HWND modeCombo=nullptr,randomCheck=nullptr,fullCapacityCheck=nullptr,randomTooltip=nullptr;
 // Visual order is independent of persisted mode IDs from earlier releases.
 static void selectModeOption(int mode) {
     const auto count=SendMessageW(modeCombo,CB_GETCOUNT,0,0);
@@ -95,6 +95,7 @@ static void mode() {
     for(auto h:{modeCombo,modeLabel,themeButton,themeHeading,aboutHeading,aboutText,donateButton,donateHelp,rebuildCatalogButton,catalogStatus,catalogHeading})ShowWindow(h,optionsPage?SW_SHOW:SW_HIDE);
     SendMessageW(randomCheck,BM_SETCHECK,appOptions.random?BST_CHECKED:BST_UNCHECKED,0);
     ShowWindow(randomCheck,optionsPage&&(appOptions.mode==1||appOptions.mode==3)?SW_SHOW:SW_HIDE);
+    if(randomTooltip)SendMessageW(randomTooltip,TTM_ACTIVATE,optionsPage&&(appOptions.mode==1||appOptions.mode==3),0);
     SendMessageW(fullCapacityCheck,BM_SETCHECK,appOptions.fullCapacity?BST_CHECKED:BST_UNCHECKED,0);
     ShowWindow(fullCapacityCheck,optionsPage?SW_SHOW:SW_HIDE);
     if(profileControls)profileControls->show(optionsPage);
@@ -291,6 +292,12 @@ static LRESULT CALLBACK procedure(HWND hwnd,UINT message,WPARAM wp,LPARAM lp) {
             for(const int modeId:{0,1,4,2,3,5}){const auto row=SendMessageW(modeCombo,CB_ADDSTRING,0,reinterpret_cast<LPARAM>(modeLabels[static_cast<size_t>(modeId)]));SendMessageW(modeCombo,CB_SETITEMDATA,static_cast<WPARAM>(row),modeId);}
             selectModeOption(appOptions.mode);
             randomCheck=control(L"BUTTON",L"Random",WS_TABSTOP|BS_AUTOCHECKBOX,305);
+            randomTooltip=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,WS_POPUP|TTS_ALWAYSTIP|TTS_NOPREFIX,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,hwnd,nullptr,instance,nullptr);
+            if(randomTooltip){
+                TOOLINFOW tool={};tool.cbSize=sizeof(tool);tool.uFlags=TTF_IDISHWND|TTF_SUBCLASS;tool.hwnd=hwnd;tool.uId=reinterpret_cast<UINT_PTR>(randomCheck);
+                tool.lpszText=const_cast<wchar_t*>(L"Randomly chooses a compatible first delivery city and company on the way to your final delivery.");
+                SendMessageW(randomTooltip,TTM_ADDTOOLW,0,reinterpret_cast<LPARAM>(&tool));SendMessageW(randomTooltip,TTM_SETMAXTIPWIDTH,0,340);
+            }
             fullCapacityCheck=control(L"BUTTON",L"Full trailer loads",WS_TABSTOP|BS_AUTOCHECKBOX,308);
             themeButton=control(L"BUTTON",appOptions.dark?L"Dark theme: On":L"Dark theme: Off",WS_TABSTOP,302);
             themeHeading=control(L"STATIC",L"Appearance",SS_LEFT,0);

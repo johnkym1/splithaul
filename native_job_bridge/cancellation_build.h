@@ -6,6 +6,7 @@
 struct CancellationBuild {const char* hash;uintptr_t wrapper,otherRoot;};
 #if defined(GT_TARGET_ETS2)
 static constexpr CancellationBuild cancellationBuild={"055ec5343d53bd427de54b06eca74937f0d348dbb0c5d71862edddcf45e2db66",0x123cac0,0x3715020};
+static constexpr CancellationBuild cancellationBuildNew={"a94f930a4321ec4f1e984e4550b72667af50e8ae0a0cb9057c22dfa69755c485",0x123de00,0x37171d0};
 #else
 static constexpr CancellationBuild cancellationBuild={"63ecae85a070934530d9fd971d4d56e5479f1214d7077b403f79b8981c613e08",0x123d640,0x371bd98};
 #endif
@@ -13,9 +14,7 @@ static constexpr CancellationBuild cancellationBuild={"63ecae85a070934530d9fd971
 static constexpr CancellationBuild cancellationBuildNew={"5b464cd13bfe4a1602de1bb9fdad8ef23f2b7a371ae48e9bfcb3634f326291c0",0x123e980,0x371df28};
 #endif
 static const CancellationBuild* activeCancellationBuild() {
-#ifndef GT_TARGET_ETS2
     if(activeHostHash&&!strcmp(activeHostHash,cancellationBuildNew.hash))return &cancellationBuildNew;
-#endif
     return activeHostHash&&!strcmp(activeHostHash,cancellationBuild.hash)?&cancellationBuild:nullptr;
 }
 static bool cancellationCodeMatches() {

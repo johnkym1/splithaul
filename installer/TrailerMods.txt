@@ -11,7 +11,7 @@ are supplied. Optional conversion, not a factory-fitment claim for every truck.
 Existing vehicles keep their fitted engines until you select the new option.
 In-game purchase, sounds, shifting and driving still require verification.
 
-Included with SplitHaul 0.3.35 Alpha:
+Included with SplitHaul 0.3.36 Alpha:
   ATS mod 1.7.3 - GT ATS Mods Pack
   ETS2 mod 1.7.2 - GT ETS Mods Pack
 ATS 1.7.3 removes garage-state restrictions from all 140 restricted standard

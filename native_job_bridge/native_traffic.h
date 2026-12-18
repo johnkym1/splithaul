@@ -3,6 +3,7 @@
 // Never rewrite a loaded SCS, execute arbitrary console text, or touch jobs.
 #ifdef GT_TARGET_ETS2
 #include "traffic_code.h"
+#include "traffic_code_ets2_16242.h"
 #else
 #include "traffic_code_ats.h"
 #include "traffic_code_ats_16232.h"
@@ -30,11 +31,14 @@ struct TrafficBuild {const char* hash;uintptr_t descriptor,table,manager;CodeBlo
 inline const TrafficBuild* activeBuild() {
     static const TrafficBuild legacy={supportedHash,descriptorRva,tableRva,managerRva,
         GT_TRAFFIC_BLOCK(trafficCode,getter),GT_TRAFFIC_BLOCK(trafficCode,setter),GT_TRAFFIC_BLOCK(trafficCode,commit),GT_TRAFFIC_BLOCK(trafficCode,callback),GT_TRAFFIC_BLOCK(trafficCode,manager)};
-#ifndef GT_TARGET_ETS2
+#ifdef GT_TARGET_ETS2
+    static const TrafficBuild current={"a94f930a4321ec4f1e984e4550b72667af50e8ae0a0cb9057c22dfa69755c485",0x2da8da0,0x2275030,0x37171b8,
+        GT_TRAFFIC_BLOCK(trafficCodeETSNew,getter),GT_TRAFFIC_BLOCK(trafficCodeETSNew,setter),GT_TRAFFIC_BLOCK(trafficCodeETSNew,commit),GT_TRAFFIC_BLOCK(trafficCodeETSNew,callback),GT_TRAFFIC_BLOCK(trafficCodeETSNew,manager)};
+#else
     static const TrafficBuild current={"5b464cd13bfe4a1602de1bb9fdad8ef23f2b7a371ae48e9bfcb3634f326291c0",0x2dafb00,0x2276340,0x371df10,
         GT_TRAFFIC_BLOCK(trafficCodeNew,getter),GT_TRAFFIC_BLOCK(trafficCodeNew,setter),GT_TRAFFIC_BLOCK(trafficCodeNew,commit),GT_TRAFFIC_BLOCK(trafficCodeNew,callback),GT_TRAFFIC_BLOCK(trafficCodeNew,manager)};
-    if(activeHostHash&&!strcmp(activeHostHash,current.hash))return &current;
 #endif
+    if(activeHostHash&&!strcmp(activeHostHash,current.hash))return &current;
     return activeHostHash&&!strcmp(activeHostHash,legacy.hash)?&legacy:nullptr;
 }
 #undef GT_TRAFFIC_BLOCK

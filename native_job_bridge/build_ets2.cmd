@@ -24,6 +24,8 @@ cl /nologo /std:c++17 /DGT_TARGET_ETS2 /EHsc /utf-8 /W4 /WX /O2 /MT /I vendor\sc
 if errorlevel 1 exit /b 1
 build\ets2\cancel_test.exe
 if errorlevel 1 exit /b 1
+build\ets2\cancel_test.exe new
+if errorlevel 1 exit /b 1
 cl /nologo /std:c++17 /DGT_TARGET_ETS2 /EHsc /utf-8 /W4 /WX /O2 /MT /I vendor\scs_sdk_1_16\include /external:I ..\dispatch_cpp\vendor /external:W0 trailer_combination_test.cpp /Fo:build\ets2\trailer_test.obj /Fe:build\ets2\trailer_test.exe /link bcrypt.lib user32.lib shell32.lib ole32.lib /INCREMENTAL:NO
 if errorlevel 1 exit /b 1
 build\ets2\trailer_test.exe
@@ -31,6 +33,8 @@ if errorlevel 1 exit /b 1
 cl /nologo /std:c++17 /DGT_TARGET_ETS2 /EHsc /utf-8 /W4 /WX /O2 /MT /I vendor\scs_sdk_1_16\include /external:I ..\dispatch_cpp\vendor /external:W0 traffic_integration_test.cpp /Fo:build\ets2\traffic_test.obj /Fe:build\ets2\traffic_test.exe /link bcrypt.lib user32.lib shell32.lib ole32.lib /INCREMENTAL:NO
 if errorlevel 1 exit /b 1
 build\ets2\traffic_test.exe
+if errorlevel 1 exit /b 1
+build\ets2\traffic_test.exe new
 if errorlevel 1 exit /b 1
 cl /nologo /std:c++17 /DGT_TARGET_ETS2 /EHsc /utf-8 /W4 /WX /O2 /MT /I vendor\scs_sdk_1_16\include /external:I ..\dispatch_cpp\vendor /external:W0 pickup_marker_test.cpp /Fo:build\ets2\pickup_marker_test.obj /Fe:build\ets2\pickup_marker_test.exe /link bcrypt.lib user32.lib shell32.lib ole32.lib /INCREMENTAL:NO
 if errorlevel 1 exit /b 1
